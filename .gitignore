@@ -1,0 +1,16 @@
+node_modules/
+dist/
+release/
+out/
+ios/
+android/
+.claude/
+
+# Sertifikat va kalitlar hech qachon repozitoriyga tushmasin
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.keychain*
+.env
+.env.*

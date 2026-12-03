@@ -1,0 +1,55 @@
+{
+  "name": "buxgalter-ai",
+  "productName": "Buxgalter.AI",
+  "description": "Buxgalteriya hisobini avtomatlashtirish dasturi",
+  "author": "Buxgalter.AI",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "app": "vite build && electron .",
+    "dist": "tsc --noEmit && vite build && electron-builder --win dir"
+  },
+  "build": {
+    "appId": "uz.buxgalter.desktop",
+    "productName": "Buxgalter.AI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "electron/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "dir"
+    }
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.2.0",
+    "@capacitor/ios": "^7.2.0",
+    "@fontsource/fira-sans": "^5.1.0",
+    "@tabler/icons-react": "3.26.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "read-excel-file": "^5.8.0",
+    "write-excel-file": "^2.3.10"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.2.0",
+    "@tailwindcss/vite": "4.1.11",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "@vitejs/plugin-react": "4.3.4",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "tailwindcss": "4.1.11",
+    "typescript": "5.7.2",
+    "vite": "6.0.7",
+    "vitest": "2.1.8"
+  }
+}

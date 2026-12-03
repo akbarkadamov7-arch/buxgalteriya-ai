@@ -1,0 +1,10 @@
+{
+  "appId": "uz.buxgalter.app",
+  "appName": "Buxgalter.AI",
+  "webDir": "dist",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0f1f3d",
+    "scheme": "Buxgalter"
+  }
+}
