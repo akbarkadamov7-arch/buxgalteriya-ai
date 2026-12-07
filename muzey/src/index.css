@@ -34,3 +34,5 @@ body { @apply bg-paper text-ink antialiased font-sans; -webkit-tap-highlight-col
 .pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 .sheet-in { animation: sheet-in .25s ease-out; }
+@keyframes pop-in { 0% { transform: scale(.4); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: none } }
+.pop-in { animation: pop-in .7s cubic-bezier(.2,1.4,.4,1); }

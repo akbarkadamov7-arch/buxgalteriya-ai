@@ -51,6 +51,13 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - "Marry me" (`src/museum/proposal.ts`) — muzey emas, kechki shahar ustidagi tom terrasasi:
   shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
   va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
+  - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, yo‘lak chetidagi gullar egilib qaytadi,
+    polaroidlar tebranadi (boshqa mehmonlar ham ta’sir qiladi); oy va uchar yulduzlar
+  - uzukka yaqinlashganda quticha ochiladi va savol chiqadi: “Ha” yoki qochib yuradigan “Yo‘q”;
+    “Ha” dan keyin mushaklar (yumaloq va yurak shaklida), yurakcha konfetti; birga sayrda sherikda ham
+  - musiqa (`src/museum/music.ts`): brauzerda Web Audio bilan sintez qilinadigan o‘zimizning
+    3/4 o‘lchovdagi kuy (pianino, qo‘ng‘iroqcha, pad); uzuk yonida va “Ha” da kayfiyati o‘zgaradi;
+    tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi

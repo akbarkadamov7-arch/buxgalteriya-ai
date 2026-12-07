@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { Mascot, MuseumState } from '../media'
 import { createMuseum, type MuseumHandle, type PeerView } from '../museum/scene'
+import { RomanticMusic } from '../museum/music'
 import { cap } from '../platform'
 import { MascotPicker } from './Editor'
 import { Modal } from './ui'
 
 const COLORS = ['#e0485e', '#3d7be0', '#2f9e6e', '#e08a1e', '#8a4fd6', '#d6457f']
 const NAME_KEY = 'galereyam:name'
+const SOUND_KEY = 'galereyam:sound'
 const MASCOTS: Mascot[] = ['penguin', 'person', 'none']
 
 type ChatMsg = { key: string; who: string; text: string; me: boolean; color: string }
@@ -17,7 +19,7 @@ type Me = { name: string; mascot: Mascot; color: string }
 function storedName() { try { return localStorage.getItem(NAME_KEY) ?? '' } catch { return '' } }
 
 // Boshqa mehmondan kelgan presence — ishonchsiz ma'lumot: tekshirib olamiz.
-function readPeer(key: string, p: Record<string, any>): (PeerView & { msg?: { id: string; text: string } }) | null {
+function readPeer(key: string, p: Record<string, any>): (PeerView & { msg?: { id: string; text: string }; yes?: string }) | null {
   const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null)
   const x = num(p.x, -20, 20), z = num(p.z, -40, 5), yaw = num(p.yaw, -1e4, 1e4), y = num(p.y, 0, 20) ?? 0
   if (x === null || z === null || yaw === null) return null
@@ -26,7 +28,8 @@ function readPeer(key: string, p: Record<string, any>): (PeerView & { msg?: { id
   const color = typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : '#888888'
   const m = p.msg
   const msg = m && typeof m.id === 'string' && typeof m.text === 'string' ? { id: m.id.slice(0, 40), text: m.text.slice(0, 300) } : undefined
-  return { key, name, mascot, color, x, y, z, yaw, msg }
+  const yes = p.yes && typeof p.yes.id === 'string' ? p.yes.id.slice(0, 40) : undefined
+  return { key, name, mascot, color, x, y, z, yaw, msg, yes }
 }
 
 type Props = { state: MuseumState; canEdit: boolean; onEdit: () => void; onShare: () => void; onHome: () => void }
@@ -49,6 +52,16 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
   const touch = matchMedia('(pointer: coarse)').matches
   const chatOpenRef = useRef(chatOpen)
   chatOpenRef.current = chatOpen
+  const marry = state.theme === 'marry'
+  // Marry me: uzuk savoli, musiqa va bayram
+  const [nearRing, setNearRing] = useState(false)
+  const [answered, setAnswered] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const [party, setParty] = useState(false)
+  const [sound, setSound] = useState(() => { try { return localStorage.getItem(SOUND_KEY) !== 'off' } catch { return true } })
+  const music = useRef<RomanticMusic | null>(null)
+  const soundRef = useRef(sound)
+  soundRef.current = sound
 
   const toast = (text: string) => {
     const id = Math.random()
@@ -67,12 +80,48 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       onReady: () => setReady(true),
       onFloor: (f, n) => setFloor([f, n]),
       onMove: s => roomRef.current?.presence(s).catch(() => {}),
+      onRing: near => { setNearRing(near); if (!near) setDismissed(false) },
+      onBurst: () => music.current?.pop(),
     })
     handle.current = h
     const tm = setTimeout(() => setHint(false), 7000)
     return () => { clearTimeout(tm); h.dispose(); handle.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, me])
+
+  // Musiqa: brauzer ovozni faqat birinchi bosish/tugmadan keyin ruxsat beradi
+  useEffect(() => {
+    if (!marry) return
+    const go = () => {
+      if (!music.current) { try { music.current = new RomanticMusic() } catch { return } }
+      music.current.setMuted(!soundRef.current)
+      music.current.start()
+    }
+    window.addEventListener('pointerdown', go)
+    window.addEventListener('keydown', go)
+    return () => {
+      window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go)
+      music.current?.dispose(); music.current = null
+    }
+  }, [marry])
+  useEffect(() => {
+    music.current?.setMuted(!sound)
+    try { localStorage.setItem(SOUND_KEY, sound ? 'on' : 'off') } catch { /* */ }
+  }, [sound])
+  useEffect(() => { music.current?.setMood(answered ? 'yes' : nearRing ? 'ring' : 'walk') }, [answered, nearRing])
+
+  const celebrate = () => {
+    handle.current?.celebrate()
+    music.current?.celebrate()
+    setParty(true)
+    setTimeout(() => setParty(false), 6500)
+  }
+  function sayYes() {
+    setAnswered(true)
+    celebrate()
+    roomRef.current?.presence({ yes: { id: Date.now().toString(36) } }).catch(() => {})
+    send(t('ring.chat'))
+  }
 
   // Birga sayr: har muzeyning o'z xonasi (room.join)
   useEffect(() => {
@@ -81,6 +130,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
     let named: any = null
     const offs: (() => void)[] = []
     const lastMsg = new Map<string, string>()
+    const lastYes = new Map<string, string>()
     const names = new Map<string, string>()
     const giveUp = setTimeout(() => alive && !named && setDuo('off'), 20000)
     ;(async () => {
@@ -111,6 +161,11 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
               if (!chatOpenRef.current) setUnread(u => u + 1)
             }
           } else if (!v.msg && !lastMsg.has(p.peer)) lastMsg.set(p.peer, '')
+          if (v.yes && lastYes.get(p.peer) !== v.yes) {
+            const first = !lastYes.has(p.peer)
+            lastYes.set(p.peer, v.yes)
+            if (!first) { celebrate(); setAnswered(true); toast(t('ring.peer_yes', { name: v.name || '…' })) }
+          } else if (!v.yes && !lastYes.has(p.peer)) lastYes.set(p.peer, '')
         }
         for (const p of ch.joined) if (!p.sameTab && p.kind === 'viewer') {
           const n = typeof p.presence?.name === 'string' ? p.presence.name.slice(0, 24) : ''
@@ -118,7 +173,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
         }
         for (const p of ch.left) if (!p.sameTab) {
           const n = names.get(p.peer); if (n) toast(t('duo.left', { name: n }))
-          lastMsg.delete(p.peer)
+          lastMsg.delete(p.peer); lastYes.delete(p.peer)
         }
         setOthers(list)
         handle.current?.setPeers(list)
@@ -163,6 +218,9 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap justify-between gap-2 p-3 pt-[max(.75rem,env(safe-area-inset-top))] sm:p-4">
         <button className={`pointer-events-auto ${pill}`} onClick={canEdit ? onEdit : onHome}>{canEdit ? `✎ ${t('museum.edit')}` : `← ${t('load.home')}`}</button>
         <div className="flex gap-2">
+          {marry && (
+            <button className={`pointer-events-auto ${pill}`} onClick={() => setSound(s => !s)} aria-pressed={sound} aria-label={sound ? t('sound.off') : t('sound.on')} title={sound ? t('sound.off') : t('sound.on')}>{sound ? '♫' : '🔇'}</button>
+          )}
           <button className={`pointer-events-auto ${pill}`} onClick={() => handle.current?.reset()} aria-label={t('museum.back')}>↺<span className="hidden sm:inline"> {t('museum.back')}</span></button>
           <button className="pointer-events-auto rounded-full bg-rose px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-rose-dark" onClick={onShare}>♥ {t('museum.share')}</button>
         </div>
@@ -186,7 +244,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
 
       {hint && ready && !chatOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4 sm:bottom-8">
-          <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (state.theme === 'marry' ? '' : t('museum.hint_stairs'))}</p>
+          <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (marry ? t('museum.hint_ring') : t('museum.hint_stairs'))}</p>
         </div>
       )}
 
@@ -196,12 +254,64 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
         </div>
       )}
 
+      {marry && nearRing && !answered && !dismissed && (
+        <RingAsk question={state.sign?.trim() || t('marry.ph')} onYes={sayYes} onClose={() => setDismissed(true)} />
+      )}
+
+      {party && (
+        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex justify-center px-4">
+          <div className="pop-in text-center text-white drop-shadow-[0_4px_24px_rgba(255,60,140,.7)]">
+            <p className="font-serif text-5xl font-semibold italic sm:text-6xl">{t('ring.yes_title')}</p>
+            <p className="mt-3 text-lg font-semibold">{t('ring.yes_sub')}</p>
+          </div>
+        </div>
+      )}
+
       {ready && <Joystick onChange={(x, y) => handle.current?.setJoy(x, y)} />}
 
       {duo === 'on' && (
         <Chat open={chatOpen} unread={unread} msgs={chat} onSend={send}
           onToggle={() => { setChatOpen(o => !o); setUnread(0) }} />
       )}
+    </div>
+  )
+}
+
+// Uzuk yonidagi savol. "Yo'q" tugmasi qochib yuradi — o'yin.
+function RingAsk({ question, onYes, onClose }: { question: string; onYes: () => void; onClose: () => void }) {
+  const { t } = useI18n()
+  const [tries, setTries] = useState(0)
+  const [pos, setPos] = useState({ x: 0, y: 0 })
+  const flee = (e: React.SyntheticEvent) => {
+    e.preventDefault()
+    setTries(n => n + 1)
+    const a = Math.random() * Math.PI * 2, r = 70 + Math.random() * 60
+    setPos({ x: Math.cos(a) * r, y: Math.sin(a) * r * 0.6 })
+  }
+  const gone = tries >= 5
+  return (
+    <div className="absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 flex justify-center px-3"
+      onPointerDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+      <div className="sheet-in relative w-full max-w-sm rounded-3xl bg-cream/95 p-6 text-center shadow-2xl ring-1 ring-rose/20 backdrop-blur">
+        <button onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-paper" aria-label={t('close')}>✕</button>
+        <div className="text-4xl">💍</div>
+        <p className="mt-1 text-xs font-bold uppercase tracking-wider text-rose">{t('ring.title')}</p>
+        <h3 className="mt-2 break-words font-serif text-2xl font-semibold italic">{question}</h3>
+        <div className="relative mt-6 flex h-14 items-center justify-center gap-3">
+          <button onClick={onYes} autoFocus
+            className="btn-rose transition-transform" style={{ transform: `scale(${1 + Math.min(tries, 5) * 0.12})` }}>
+            ❤ {t('ring.yes')}
+          </button>
+          {!gone && (
+            <button onPointerEnter={e => e.pointerType === 'mouse' && flee(e)} onPointerDown={flee} onClick={flee}
+              className="rounded-full bg-white px-5 py-3 font-bold text-ink shadow ring-1 ring-line transition-transform duration-200"
+              style={{ transform: `translate(${pos.x}px, ${pos.y}px)` }}>
+              {t(`ring.no${Math.min(tries, 4) + 1}` as any)}
+            </button>
+          )}
+        </div>
+        {gone && <p className="mt-3 text-sm text-muted">{t('ring.gone')}</p>}
+      </div>
     </div>
   )
 }

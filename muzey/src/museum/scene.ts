@@ -107,6 +107,7 @@ export type MuseumHandle = {
   bubble: (key: string, text: string) => void // key 'me' — o'zimning personajim
   goTo: (x: number, y: number, z: number) => void
   resend: () => void // joriy joyni qayta yuborish (xonaga ulangandan keyin)
+  celebrate: () => void // Marry me: "Ha" — mushaklar
 }
 
 export function createMuseum(
@@ -115,6 +116,7 @@ export function createMuseum(
     items: Media[]; mainId: string | null; title: string; theme: Theme; onReady?: () => void
     mascot: Mascot; color: string; name?: string; onMove?: (s: MoveState) => void; sign?: string
     onFloor?: (floor: number, floors: number) => void
+    onRing?: (near: boolean) => void; onBurst?: () => void
   },
 ): MuseumHandle {
   const pal = PALETTE[opts.theme]
@@ -162,7 +164,7 @@ export function createMuseum(
   }
 
   const world: World = opts.theme === 'marry'
-    ? buildProposal(scene, { items: opts.items, mainId: opts.mainId, sign: opts.sign, title: opts.title, attach, track, crowd: !!opts.onMove })
+    ? buildProposal(scene, { items: opts.items, mainId: opts.mainId, sign: opts.sign, title: opts.title, attach, track, crowd: !!opts.onMove, onRing: opts.onRing, onBurst: opts.onBurst })
     : museumWorld()
   const F = world.floors
   let curFloor = -1
@@ -295,6 +297,7 @@ export function createMuseum(
     const b = bubbles.get(k); if (b) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
   }
   const joy = { x: 0, y: 0 }
+  const others: THREE.Vector3[] = []
   const look = { id: -1, x: 0, y: 0 }
   const el = renderer.domElement
 
@@ -413,7 +416,10 @@ export function createMuseum(
       if (now > b.until) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
     }
 
-    world.update(t, dt, feet.set(pos.x, pos.y, pos.z))
+    let oi = 0
+    for (const r of remotes.values()) { (others[oi] ??= new THREE.Vector3()).set(r.x, r.y, r.z); oi++ }
+    others.length = oi
+    world.update(t, dt, feet.set(pos.x, pos.y, pos.z), others)
 
     // o'z holatimni yuborish (~10 marta/s, faqat o'zgarsa)
     if (opts.onMove && now - lastSent > 100) {
@@ -463,6 +469,7 @@ export function createMuseum(
     },
     setJoy(x, y) { joy.x = Math.max(-1, Math.min(1, x)); joy.y = Math.max(-1, Math.min(1, y)) },
     resend() { sent = { x: NaN, y: NaN, z: NaN, yaw: NaN } },
+    celebrate() { world.celebrate?.() },
     goTo(x, y, z) {
       // sherigining yoniga: bo'sh joy topilguncha atrofini tekshiramiz
       for (const [ox, oz] of [[0, 1.2], [1.2, 0], [-1.2, 0], [0, -1.2], [0.8, 0.8], [-0.8, 0.8], [0, 0]]) {

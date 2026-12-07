@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Media } from '../media'
 import type { Box, Circle, Region } from './building'
 import { roundDot } from './decor'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // "Marry me" — muzey emas: kechki shahar ustidagi tom terrasasi.
 // Shamlar yo'lagi va gulbarglar, chiroqchalar osilgan simlar, ipga qisqich bilan
@@ -12,8 +13,9 @@ export type World = {
   regions: Region[]; solids: Box[]; cam: Box[]; obstacles: Circle[]
   start: THREE.Vector3
   lights?: (floor: number) => void
-  update: (t: number, dt: number, player: THREE.Vector3) => void
+  update: (t: number, dt: number, player: THREE.Vector3, others: THREE.Vector3[]) => void
   dispose: () => void
+  celebrate?: () => void // "Ha" — mushaklar va yurakchalar
 }
 
 type Tr = <T extends { dispose: () => void }>(x: T) => T
@@ -21,6 +23,8 @@ type Opts = {
   items: Media[]; mainId: string | null; sign?: string; title: string
   attach: (item: Media, mat: THREE.MeshBasicMaterial, obj: THREE.Object3D) => void
   track: Tr; crowd: boolean
+  onRing?: (near: boolean) => void // uzuk yoniga keldi / uzoqlashdi
+  onBurst?: () => void // har bir mushak portlashida (ovoz uchun)
 }
 
 const HX = 6.5, Z0 = 0.5, Z1 = -24.5 // terrasa chegarasi
@@ -50,9 +54,36 @@ function fitFont(g: CanvasRenderingContext2D, text: string, max: number, start: 
   return s
 }
 
+// Atirgul boshi: o'rtada g'uncha va to'lqinsimon chetli uch qavat gulbarg kosachalari
+function bowl(rTop: number, h: number, lobes: number, phase: number) {
+  const pts: THREE.Vector2[] = []
+  for (let i = 0; i <= 8; i++) { const u = i / 8; pts.push(new THREE.Vector2(0.004 + rTop * Math.pow(u, 0.55), h * u)) }
+  const g = new THREE.LatheGeometry(pts, 32)
+  const pos = g.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x), u = y / h
+    const k = 1 + 0.2 * Math.cos(lobes * a + phase) * u
+    pos.setXYZ(i, x * k, y + 0.014 * Math.cos(lobes * a + phase) * u, z * k)
+  }
+  g.computeVertexNormals()
+  return g
+}
+function roseGeometry() {
+  const bud = new THREE.SphereGeometry(0.032, 12, 10); bud.scale(1, 1.35, 1); bud.translate(0, 0.05, 0)
+  const g = mergeGeometries([bud, bowl(0.05, 0.075, 3, 0), bowl(0.08, 0.07, 5, 0.7), bowl(0.115, 0.055, 5, 1.6)])!
+  g.translate(0, -0.035, 0)
+  return g
+}
+function petalGeometry() {
+  const s = new THREE.Shape()
+  s.moveTo(0, -0.04); s.bezierCurveTo(0.042, -0.03, 0.046, 0.03, 0.013, 0.046)
+  s.quadraticCurveTo(0, 0.034, -0.013, 0.046); s.bezierCurveTo(-0.046, 0.03, -0.042, -0.03, 0, -0.04)
+  return new THREE.ShapeGeometry(s, 6)
+}
+
 export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const tr = o.track
-  const up: ((t: number, dt: number, p: THREE.Vector3) => void)[] = []
+  const up: ((t: number, dt: number, p: THREE.Vector3, others: THREE.Vector3[]) => void)[] = []
   const obs: Circle[] = []
 
   // --- Osmon: quyosh botayotgan payt, yulduzlar, pastda shahar chiroqlari ---
@@ -185,7 +216,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   }
   const cardM = tr(new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.8 }))
   const pinM = tr(new THREE.MeshStandardMaterial({ color: 0xc89a6a, roughness: 0.6 }))
-  const swing: { g: THREE.Group; ph: number }[] = []
+  const swing: { g: THREE.Group; ph: number; x: number; z: number; a: number; v: number }[] = []
   const perSide = Math.ceil(rest.length / 2), cols = Math.max(1, Math.ceil(perSide / rows))
   const span = 18.4, zA = POLES[0] - 0.8
   rest.forEach((item, i) => {
@@ -201,7 +232,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
     const pic = new THREE.Mesh(tr(new THREE.PlaneGeometry(pw, ph)), mat); pic.position.set(0, -0.03 - 0.04 - ph / 2, 0.006); g.add(pic)
     const pin = new THREE.Mesh(unit, pinM); pin.scale.set(0.025, 0.09, 0.03); pin.position.set(0, -0.02, 0.008); g.add(pin)
     g.rotation.z = (Math.random() - 0.5) * 0.12
-    scene.add(g); swing.push({ g, ph: Math.random() * 6 })
+    scene.add(g); swing.push({ g, ph: Math.random() * 6, x: s * LX, z, a: 0, v: 0 })
     o.attach(item, mat, pic)
   })
 
@@ -230,20 +261,102 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const glowM = tr(new THREE.PointsMaterial({ size: 0.9, map: flameTex, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }))
   scene.add(new THREE.Points(flameG, glowM))
 
-  // polda gulbarglar: yo'lak bo'ylab va yurak ichida
-  const petalN = 900
-  const petals = new THREE.InstancedMesh(tr(new THREE.CircleGeometry(0.035, 7)), tr(new THREE.MeshStandardMaterial({ roughness: 0.7, side: THREE.DoubleSide })), petalN)
-  const pc = [0xc8102e, 0xe0405a, 0xf25c7a, 0xffffff].map(c => new THREE.Color(c))
+  // shamlar ostidagi iliq yorug'lik dog'lari
+  const pool = new THREE.InstancedMesh(tr(new THREE.PlaneGeometry(1, 1)), tr(new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending })), flamePts.length)
+  flamePts.forEach((f, i) => { m4.compose(v3.set(f.x, 0.012, f.z), q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), s3.set(1.1, 1.1, 1)); pool.setMatrixAt(i, m4) })
+  scene.add(pool)
+
+  // polda gulbarglar: yo'lak bo'ylab va yurak ichida — yurganda oyoq ostidan uchib tarqaladi
+  const petalN = 1000
+  const petals = new THREE.InstancedMesh(tr(petalGeometry()), tr(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide })), petalN)
+  petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  const pc = [0xc8102e, 0xe0405a, 0xf25c7a, 0xffffff, 0xa30d2a].map(c => new THREE.Color(c))
+  const P_ = new Float32Array(petalN * 3), V_ = new Float32Array(petalN * 3), ROT = new Float32Array(petalN), TILT = new Float32Array(petalN), SPIN = new Float32Array(petalN), SC = new Float32Array(petalN)
+  const awake = new Uint8Array(petalN)
   const e = new THREE.Euler()
+  const setPetal = (i: number) => {
+    e.set(-Math.PI / 2 + TILT[i], 0, ROT[i])
+    m4.compose(v3.set(P_[i * 3], P_[i * 3 + 1], P_[i * 3 + 2]), q.setFromEuler(e), s3.set(SC[i], SC[i], 1))
+    petals.setMatrixAt(i, m4)
+  }
   for (let i = 0; i < petalN; i++) {
     let x: number, z: number
-    if (i < 520) { x = (Math.random() - 0.5) * 1.8; z = -2 - Math.random() * (-(HEART_Z + 1.2) - 2) }
+    if (i < 600) { x = (Math.random() - 0.5) * 1.8; z = -2 - Math.random() * (-(HEART_Z + 1.2) - 2) }
     else { const t = Math.random() * Math.PI * 2, k = 0.08 * Math.sqrt(Math.random()); const p = heartPt(t, k); x = p.x; z = p.z }
-    e.set(-Math.PI / 2 + (Math.random() - 0.5) * 0.3, 0, Math.random() * 6)
-    m4.compose(v3.set(x, 0.006 + Math.random() * 0.004, z), q.setFromEuler(e), s3.set(1 + Math.random() * 0.6, 0.6 + Math.random() * 0.5, 1))
-    petals.setMatrixAt(i, m4); petals.setColorAt(i, pc[i % 4])
+    P_.set([x, 0.006 + Math.random() * 0.004, z], i * 3)
+    ROT[i] = Math.random() * 6.28; TILT[i] = (Math.random() - 0.5) * 0.3; SC[i] = 0.8 + Math.random() * 0.6
+    setPetal(i); petals.setColorAt(i, pc[i % pc.length])
   }
   scene.add(petals)
+  const movers: { x: number; z: number; vx: number; vz: number }[] = []
+  const prev = new Map<number, { x: number; z: number }>()
+  function kickPetals(dt: number) {
+    let changed = false
+    for (let i = 0; i < petalN; i++) {
+      const ix = i * 3
+      for (const m of movers) {
+        if (m.vx * m.vx + m.vz * m.vz < 0.09) continue
+        const dx = P_[ix] - m.x, dz = P_[ix + 2] - m.z, d2 = dx * dx + dz * dz
+        if (d2 > 0.42 * 0.42) continue
+        const d = Math.sqrt(d2) || 0.01, f = 1 - d / 0.42
+        V_[ix] += (dx / d * 2.6 + m.vx * 0.9) * f * dt * 9
+        V_[ix + 2] += (dz / d * 2.6 + m.vz * 0.9) * f * dt * 9
+        if (P_[ix + 1] < 0.03) V_[ix + 1] += (0.8 + Math.random() * 1.2) * f * dt * 10
+        SPIN[i] = (Math.random() - 0.5) * 14
+        awake[i] = 1
+      }
+      if (!awake[i]) continue
+      changed = true
+      V_[ix + 1] -= 3.2 * dt
+      const ground = P_[ix + 1] <= 0.007
+      const drag = Math.exp(-dt * (ground ? 7 : 1.6))
+      V_[ix] *= drag; V_[ix + 2] *= drag
+      P_[ix] = Math.max(-HX + 0.3, Math.min(HX - 0.3, P_[ix] + V_[ix] * dt))
+      P_[ix + 1] = P_[ix + 1] + V_[ix + 1] * dt
+      P_[ix + 2] = Math.max(Z1 + 0.3, Math.min(Z0 - 0.3, P_[ix + 2] + V_[ix + 2] * dt))
+      if (P_[ix + 1] < 0.006) { P_[ix + 1] = 0.006; V_[ix + 1] = 0; TILT[i] *= 0.6 }
+      else TILT[i] += SPIN[i] * dt * 0.5
+      ROT[i] += SPIN[i] * dt * Math.min(1, Math.hypot(V_[ix], V_[ix + 2]))
+      SPIN[i] *= Math.exp(-dt * 2)
+      if (P_[ix + 1] <= 0.006 && Math.hypot(V_[ix], V_[ix + 2]) < 0.02) awake[i] = 0
+      setPetal(i)
+    }
+    if (changed) petals.instanceMatrix.needsUpdate = true
+  }
+
+  // yo'lak chetidagi gullar: yonidan o'tganda egilib, keyin qaytadi
+  const roseG = tr(roseGeometry())
+  const stemG = tr(new THREE.CylinderGeometry(0.008, 0.012, 1, 6)), leaf2G = tr(new THREE.SphereGeometry(1, 8, 6))
+  const stemM = tr(new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.8 }))
+  const flowerMs = [0xc8102e, 0xf25c7a, 0xffffff, 0xffb38a, 0xc9a0dc, 0xff9eb5].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, side: THREE.DoubleSide })))
+  const flowers: { g: THREE.Group; x: number; z: number; ax: number; az: number; vx: number; vz: number; ph: number }[] = []
+  const flower = (x: number, z: number, i: number) => {
+    const h = 0.32 + Math.random() * 0.3
+    const g = new THREE.Group(); g.position.set(x, 0, z)
+    const st = new THREE.Mesh(stemG, stemM); st.scale.y = h; st.position.y = h / 2; g.add(st)
+    const lf = new THREE.Mesh(leaf2G, stemM); lf.scale.set(0.05, 0.012, 0.022); lf.position.set(0.03, h * 0.45, 0); lf.rotation.z = 0.5; g.add(lf)
+    const hd = new THREE.Mesh(roseG, flowerMs[i % flowerMs.length]); hd.position.y = h + 0.02; hd.scale.setScalar(0.75 + Math.random() * 0.3); hd.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * 6, (Math.random() - 0.5) * 0.4); g.add(hd)
+    scene.add(g); flowers.push({ g, x, z, ax: 0, az: 0, vx: 0, vz: 0, ph: Math.random() * 6 })
+  }
+  let fi = 0
+  for (let z = -3.2; z > HEART_Z + 2; z -= 2.5) for (const s of [-1, 1]) for (let k = 0; k < 7; k++) {
+    flower(s * (1.55 + Math.random() * 0.7), z + (Math.random() - 0.5) * 0.9, fi++)
+  }
+  for (let i = 0; i < 22; i++) { const p = heartPt(i / 22 * Math.PI * 2 + 0.1, 0.11); flower(p.x, p.z, fi++) }
+  function bendFlowers(t: number, dt: number) {
+    for (const f of flowers) {
+      let tx = Math.sin(t * 1.1 + f.ph) * 0.05, tz = Math.cos(t * 0.9 + f.ph) * 0.05
+      for (const m of movers) {
+        const dx = f.x - m.x, dz = f.z - m.z, d = Math.hypot(dx, dz)
+        if (d > 0.6 || d < 1e-3) continue
+        const k = (1 - d / 0.6) * 1.1
+        tx += dz / d * k; tz += -dx / d * k
+      }
+      f.vx += ((tx - f.ax) * 60 - f.vx * 7) * dt; f.vz += ((tz - f.az) * 60 - f.vz * 7) * dt
+      f.ax += f.vx * dt; f.az += f.vz * dt
+      f.g.rotation.x = f.ax; f.g.rotation.z = f.az
+    }
+  }
 
   // --- Gul arkasi ---
   const Y0 = 0, arcR = 2.1, arcY = 1.9
@@ -251,11 +364,11 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const arc = new THREE.Mesh(tr(new THREE.TorusGeometry(arcR, 0.07, 8, 48, Math.PI)), greenM); arc.position.set(0, Y0 + arcY, ARCH_Z); scene.add(arc)
   const legG = tr(new THREE.CylinderGeometry(0.07, 0.07, arcY, 8))
   for (const s of [-1, 1]) { const l = new THREE.Mesh(legG, greenM); l.position.set(s * arcR, arcY / 2, ARCH_Z); scene.add(l); obs.push({ x: s * arcR, z: ARCH_Z, r: 0.2, y0: 0, y1: 2 }) }
-  const roseG = tr(new THREE.IcosahedronGeometry(0.12, 1)), leafG = tr(new THREE.IcosahedronGeometry(0.1, 0))
-  const roseMs = [0xc8102e, 0xf25c7a, 0xffffff, 0xff9eb5].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, flatShading: true })))
+  const leafG = tr(new THREE.IcosahedronGeometry(0.09, 0))
+  const roseMs = [0xc8102e, 0xf25c7a, 0xffffff, 0xff9eb5].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, side: THREE.DoubleSide })))
   const leafM = tr(new THREE.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.9, flatShading: true }))
   const roses = (x: number, y: number, z: number, i: number) => {
-    const r = new THREE.Mesh(roseG, roseMs[i % 4]); r.position.set(x, y, z); r.scale.setScalar(0.8 + Math.random() * 0.7); r.rotation.set(Math.random() * 3, Math.random() * 3, 0); scene.add(r)
+    const r = new THREE.Mesh(roseG, roseMs[i % 4]); r.position.set(x, y, z); r.scale.setScalar(1.0 + Math.random() * 0.6); r.rotation.set((Math.random() - 0.5) * 2.4 + 0.9, Math.random() * 6, (Math.random() - 0.5) * 1.2); scene.add(r)
     if (i % 2) { const l = new THREE.Mesh(leafG, leafM); l.position.set(x + (Math.random() - 0.5) * 0.2, y - 0.08, z + (Math.random() - 0.5) * 0.2); scene.add(l) }
   }
   for (let i = 0; i <= 56; i++) { const a = i / 56 * Math.PI; roses(Math.cos(a) * arcR + (Math.random() - 0.5) * 0.12, arcY + Math.sin(a) * arcR, ARCH_Z + (Math.random() - 0.5) * 0.2, i) }
@@ -301,7 +414,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   obs.push({ x: 0, z: HEART_Z, r: 0.32, y0: 0, y1: 1 })
   const velvet = tr(new THREE.MeshStandardMaterial({ color: 0xa3122e, roughness: 0.85 }))
   const rb = new THREE.Mesh(unit, velvet); rb.scale.set(0.16, 0.08, 0.16); rb.position.y = 0.89; ringG.add(rb)
-  const lidP = new THREE.Group(); lidP.position.set(0, 0.93, -0.08); lidP.rotation.x = -1.9; ringG.add(lidP)
+  const lidP = new THREE.Group(); lidP.position.set(0, 0.93, -0.08); ringG.add(lidP)
   const lid = new THREE.Mesh(unit, velvet); lid.scale.set(0.16, 0.04, 0.16); lid.position.set(0, 0.02, 0.08); lidP.add(lid)
   const ring = new THREE.Group(); ring.position.set(0, 0.98, 0.01); ringG.add(ring)
   const goldR = tr(new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 1, roughness: 0.18 }))
@@ -411,12 +524,102 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   ]
   for (const [x, y, z, c, i, d] of pts) { const l = new THREE.PointLight(c, i, d, 1.3); l.position.set(x, y, z); scene.add(l) }
 
-  up.push((t, dt, p) => {
+  // --- Oy va uchar yulduzlar ---
+  const moonTex = tr(canvasTex(256, 256, g => {
+    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    r.addColorStop(0, 'rgba(255,248,230,1)'); r.addColorStop(0.36, 'rgba(255,240,215,1)'); r.addColorStop(0.4, 'rgba(255,220,200,.35)'); r.addColorStop(1, 'rgba(255,200,220,0)')
+    g.fillStyle = r; g.fillRect(0, 0, 256, 256)
+    g.fillStyle = 'rgba(220,200,180,.35)'
+    for (const [x, y, rr] of [[110, 110, 14], [150, 140, 10], [120, 155, 7], [140, 100, 6]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill() }
+  }))
+  const moon = new THREE.Sprite(tr(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true })))
+  moon.position.set(-38, 34, -110); moon.scale.setScalar(26); scene.add(moon)
+  const shootG = tr(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]))
+  const shootM = tr(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false }))
+  scene.add(new THREE.Line(shootG, shootM))
+  let shootT = -1, nextShoot = 4
+  const sFrom = new THREE.Vector3(), sDir = new THREE.Vector3()
+
+  // --- "Ha" dan keyin: mushaklar va yurakcha konfetti ---
+  const FWN = 1400
+  const fwP = new Float32Array(FWN * 3), fwV = new Float32Array(FWN * 3), fwC = new Float32Array(FWN * 3), fwB = new Float32Array(FWN * 3), fwL = new Float32Array(FWN)
+  for (let i = 0; i < FWN; i++) fwP[i * 3 + 1] = -100
+  const fwG = tr(new THREE.BufferGeometry())
+  fwG.setAttribute('position', new THREE.BufferAttribute(fwP, 3)); fwG.setAttribute('color', new THREE.BufferAttribute(fwC, 3))
+  const fw = new THREE.Points(fwG, tr(new THREE.PointsMaterial({ size: 0.65, vertexColors: true, map: roundDot(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })))
+  fw.frustumCulled = false; scene.add(fw)
+  let fwI = 0, fwLive = 0
+  const fwCols = [0xff5aa5, 0xffd166, 0xff8fb8, 0xffffff, 0xc9a0dc, 0xff4d6d, 0x9ad7ff].map(c => new THREE.Color(c))
+  function burst() {
+    const cx = (Math.random() - 0.5) * 26, cy = 10 + Math.random() * 8, cz = -34 - Math.random() * 14
+    const c1 = fwCols[Math.floor(Math.random() * fwCols.length)], c2 = fwCols[Math.floor(Math.random() * fwCols.length)]
+    const heart = Math.random() < 0.4, n = 130, sp = 4 + Math.random() * 2.5
+    for (let k = 0; k < n; k++) {
+      const i = fwI; fwI = (fwI + 1) % FWN
+      let vx: number, vy: number, vz: number
+      if (heart) {
+        const t = k / n * Math.PI * 2
+        vx = 16 * Math.sin(t) ** 3 / 16; vy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16; vz = (Math.random() - 0.5) * 0.15
+      } else {
+        const u = Math.random() * 2 - 1, th = Math.random() * 6.283, r = Math.sqrt(1 - u * u)
+        vx = r * Math.cos(th); vy = u; vz = r * Math.sin(th)
+      }
+      const s = sp * (heart ? 1 : 0.85 + Math.random() * 0.3)
+      fwP.set([cx, cy, cz], i * 3); fwV.set([vx * s, vy * s, vz * s], i * 3)
+      const c = k % 3 ? c1 : c2
+      fwB.set([c.r, c.g, c.b], i * 3); fwL[i] = 1.6 + Math.random() * 0.8
+    }
+    fwLive = 3
+    o.onBurst?.()
+  }
+  const confN = 220
+  const conf = new THREE.InstancedMesh(tr(hGeo.clone().scale(0.22, 0.22, 0.22)), tr(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), confN)
+  conf.instanceMatrix.setUsage(THREE.DynamicDrawUsage); conf.frustumCulled = false; conf.visible = false
+  const cP = new Float32Array(confN * 3), cV = new Float32Array(confN), cR = new Float32Array(confN * 2)
+  for (let i = 0; i < confN; i++) conf.setColorAt(i, pc[i % 3])
+  scene.add(conf)
+  let party = -1, nextBurst = 0, confT = 0
+  const player0 = new THREE.Vector3()
+  function celebrate() {
+    party = 0; nextBurst = 0; confT = 12
+    conf.visible = true
+    for (let i = 0; i < confN; i++) {
+      cP.set([player0.x + (Math.random() - 0.5) * 9, 3 + Math.random() * 6, player0.z + (Math.random() - 0.5) * 9], i * 3)
+      cV[i] = 0.5 + Math.random() * 0.6; cR[i * 2] = Math.random() * 6; cR[i * 2 + 1] = (Math.random() - 0.5) * 5
+    }
+  }
+
+  // uzuk yonida: qutini ochish va savol
+  let ringNear = false, lidA = 0
+  const lidE = new THREE.Euler()
+
+  up.push((t, dt, p, others) => {
+    player0.copy(p)
+    // harakatlanayotganlar (o'yinchi va boshqalar) — gulbarg va gullar uchun
+    const all = [p, ...others]
+    movers.length = 0
+    all.forEach((m, i) => {
+      const pr = prev.get(i)
+      const vx = pr ? (m.x - pr.x) / Math.max(dt, 1e-3) : 0, vz = pr ? (m.z - pr.z) / Math.max(dt, 1e-3) : 0
+      if (pr) { pr.x = m.x; pr.z = m.z } else prev.set(i, { x: m.x, z: m.z })
+      movers.push({ x: m.x, z: m.z, vx: Math.abs(vx) > 20 ? 0 : vx, vz: Math.abs(vz) > 20 ? 0 : vz })
+    })
+    kickPetals(Math.min(dt, 0.05))
+    bendFlowers(t, Math.min(dt, 0.05))
+
     stars.rotation.y = t * 0.002
-    for (const s of swing) s.g.rotation.x = Math.sin(t * 1.3 + s.ph) * 0.04
+    for (const s of swing) {
+      for (const m of movers) {
+        const sp = Math.hypot(m.vx, m.vz)
+        if (sp > 0.3 && Math.abs(m.z - s.z) < 0.6 && Math.abs(m.x - s.x) < 1.4) s.v += sp * dt * 1.8 * Math.sign(m.vz || 1)
+      }
+      s.v += (-s.a * 9 - s.v * 1.4) * dt; s.a += s.v * dt
+      s.g.rotation.x = Math.sin(t * 1.3 + s.ph) * 0.04 + s.a
+    }
     for (const b of balloons) { b.g.position.y = b.y + Math.sin(t * 0.9 + b.ph) * 0.1; b.g.rotation.y = Math.sin(t * 0.5 + b.ph) * 0.5 }
     flameM.size = 0.15 + Math.sin(t * 23) * 0.01 + Math.sin(t * 13.7) * 0.012
     glowM.opacity = 0.2 + Math.sin(t * 9) * 0.03
+    ;(pool.material as THREE.MeshBasicMaterial).opacity = 0.26 + Math.sin(t * 7) * 0.04
     ring.rotation.y = t * 0.8
     ;(sparkle.material as THREE.PointsMaterial).size = 0.18 + Math.max(0, Math.sin(t * 3)) * 0.2
     const a = fireG.attributes.position as THREE.BufferAttribute
@@ -432,6 +635,62 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
       }
       fallG.attributes.position.needsUpdate = true
     }
+
+    // uzuk qutisi yaqinlashganda ochiladi
+    const d = Math.hypot(p.x, p.z - HEART_Z)
+    const openT = Math.max(0, Math.min(1, (3.5 - d) / 2)) || (party >= 0 ? 1 : 0)
+    lidA += (openT - lidA) * Math.min(1, dt * 4)
+    lidE.set(-1.9 * lidA, 0, 0); lidP.rotation.copy(lidE)
+    ring.position.y = 0.98 + lidA * (0.04 + Math.sin(t * 2) * 0.01)
+    if (!ringNear && d < 1.5) { ringNear = true; o.onRing?.(true) }
+    else if (ringNear && d > 2.2) { ringNear = false; o.onRing?.(false) }
+
+    // uchar yulduz
+    if (shootT < 0 && t > nextShoot) { shootT = 0; sFrom.set(-30 + Math.random() * 60, 40 + Math.random() * 15, -90 - Math.random() * 30); sDir.set(Math.random() < 0.5 ? -1 : 1, -0.45, 0).normalize() }
+    if (shootT >= 0) {
+      shootT += dt
+      const k = shootT / 0.9, pa = shootG.attributes.position as THREE.BufferAttribute
+      const h = sFrom.clone().addScaledVector(sDir, k * 45), tl = h.clone().addScaledVector(sDir, -7)
+      pa.setXYZ(0, h.x, h.y, h.z); pa.setXYZ(1, tl.x, tl.y, tl.z); pa.needsUpdate = true
+      shootM.opacity = Math.sin(Math.min(1, k) * Math.PI)
+      if (k >= 1) { shootT = -1; shootM.opacity = 0; nextShoot = t + 6 + Math.random() * 10 }
+    }
+
+    // bayram
+    if (party >= 0) {
+      party += dt
+      if (party > nextBurst) { burst(); if (Math.random() < 0.5) burst(); nextBurst = party + (party < 15 ? 0.5 + Math.random() * 0.7 : 3 + Math.random() * 5) }
+      const pulse = 0.75 + Math.sin(t * 6) * 0.25
+      ;(neon.material as THREE.MeshBasicMaterial).color.setScalar(pulse * 1.3)
+    }
+    if (fwLive > 0) {
+      fwLive -= dt
+      for (let i = 0; i < FWN; i++) {
+        if (fwL[i] <= 0) continue
+        const ix = i * 3
+        fwL[i] -= dt
+        fwV[ix + 1] -= 2.2 * dt
+        const dr = Math.exp(-dt * 1.3)
+        fwV[ix] *= dr; fwV[ix + 1] *= dr; fwV[ix + 2] *= dr
+        fwP[ix] += fwV[ix] * dt; fwP[ix + 1] += fwV[ix + 1] * dt; fwP[ix + 2] += fwV[ix + 2] * dt
+        const f = Math.max(0, Math.min(1, fwL[i] / 1.2)) * (0.7 + Math.random() * 0.3)
+        fwC[ix] = fwB[ix] * f; fwC[ix + 1] = fwB[ix + 1] * f; fwC[ix + 2] = fwB[ix + 2] * f
+      }
+      fwG.attributes.position.needsUpdate = true; fwG.attributes.color.needsUpdate = true
+    }
+    if (confT > 0) {
+      confT -= dt
+      for (let i = 0; i < confN; i++) {
+        const ix = i * 3
+        cP[ix + 1] -= cV[i] * dt; cP[ix] += Math.sin(t * 2 + i) * dt * 0.3
+        if (cP[ix + 1] < 0.02) { if (confT > 2) { cP[ix + 1] = 6 + Math.random() * 2; cP[ix] = p.x + (Math.random() - 0.5) * 9; cP[ix + 2] = p.z + (Math.random() - 0.5) * 9 } else cP[ix + 1] = 0.02 }
+        cR[i * 2] += cR[i * 2 + 1] * dt
+        e.set(cP[ix + 1] > 0.03 ? cR[i * 2] : -Math.PI / 2, cR[i * 2] * 0.7, 0)
+        m4.compose(v3.set(cP[ix], cP[ix + 1], cP[ix + 2]), q.setFromEuler(e), s3.set(1, 1, 1))
+        conf.setMatrixAt(i, m4)
+      }
+      conf.instanceMatrix.needsUpdate = true
+    }
   })
 
   return {
@@ -439,7 +698,8 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
     regions: [{ x0: -HX + 0.35, x1: HX - 0.35, z0: Z1 + 0.35, z1: Z0 - 0.35, h: 0 }],
     solids: [], cam: [], obstacles: obs,
     start: new THREE.Vector3(o.crowd ? (Math.random() - 0.5) * 1.2 : 0, 0, -1.6),
-    update: (t, dt, p) => up.forEach(u => u(t, dt, p)),
+    update: (t, dt, p, others) => up.forEach(u => u(t, dt, p, others)),
+    celebrate,
     dispose: () => {},
   }
 }
