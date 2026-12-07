@@ -67,39 +67,73 @@ function penguin(color: string): Avatar {
 }
 
 function person(color: string): Avatar {
-  const shirt = new THREE.MeshStandardMaterial({ color, roughness: 0.7 })
-  const pants = new THREE.MeshStandardMaterial({ color: 0x2f3a4f, roughness: 0.8 })
-  const skin = new THREE.MeshStandardMaterial({ color: 0xf1c7a0, roughness: 0.7 })
+  // ko'ylak rangini biroz to'qroq qilib shim uchun ishlatamiz
+  const shirt = new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+  const pants = new THREE.MeshStandardMaterial({ color: 0x2c3447, roughness: 0.85 })
+  const skin = new THREE.MeshStandardMaterial({ color: 0xeec19a, roughness: 0.65 })
   const hair = new THREE.MeshStandardMaterial({ color: 0x2b1d14, roughness: 0.9 })
-  const eye = new THREE.MeshBasicMaterial({ color: 0x111111 })
+  const shoe = new THREE.MeshStandardMaterial({ color: 0x1b1b1f, roughness: 0.5 })
+  const white = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const dark = new THREE.MeshBasicMaterial({ color: 0x1a1410 })
+  const lip = new THREE.MeshStandardMaterial({ color: 0xb5524b, roughness: 0.6 })
   const g = new THREE.Group()
-  const cyl = geo('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 16))
-  const cap = geo('cap', () => new THREE.CapsuleGeometry(1, 1, 6, 12))
+  const body = new THREE.Group(); g.add(body)
   const sphere = geo('sph', () => new THREE.SphereGeometry(1, 24, 18))
+  const cap = geo('cap', () => new THREE.CapsuleGeometry(1, 1, 6, 14))
+  const limbG = geo('limb', () => new THREE.CylinderGeometry(1, 0.82, 1, 14))
 
-  const torso = new THREE.Mesh(cap, shirt); torso.scale.set(0.2, 0.22, 0.14); torso.position.y = 1.0; g.add(torso)
-  const head = new THREE.Mesh(sphere, skin); head.scale.setScalar(0.16); head.position.y = 1.45; g.add(head)
-  const hr = new THREE.Mesh(sphere, hair); hr.scale.set(0.17, 0.1, 0.17); hr.position.set(0, 1.53, -0.02); g.add(hr)
+  // tana
+  const torso = new THREE.Mesh(cap, shirt); torso.scale.set(0.19, 0.17, 0.12); torso.position.y = 1.12; body.add(torso)
+  const chest = new THREE.Mesh(sphere, shirt); chest.scale.set(0.21, 0.13, 0.13); chest.position.y = 1.26; body.add(chest)
+  const belt = new THREE.Mesh(limbG, shoe); belt.scale.set(0.165, 0.04, 0.115); belt.position.y = 0.9; body.add(belt)
+  const hips = new THREE.Mesh(sphere, pants); hips.scale.set(0.17, 0.1, 0.115); hips.position.y = 0.84; body.add(hips)
+  const neck = new THREE.Mesh(limbG, skin); neck.scale.set(0.055, 0.1, 0.055); neck.position.y = 1.42; body.add(neck)
+  // bosh
+  const headG = new THREE.Group(); headG.position.y = 1.58; body.add(headG)
+  const head = new THREE.Mesh(sphere, skin); head.scale.set(0.135, 0.155, 0.14); headG.add(head)
+  const hr = new THREE.Mesh(sphere, hair); hr.scale.set(0.145, 0.11, 0.15); hr.position.set(0, 0.06, -0.012); headG.add(hr)
+  const back = new THREE.Mesh(sphere, hair); back.scale.set(0.138, 0.13, 0.11); back.position.set(0, 0.0, -0.045); headG.add(back)
+  const fringe = new THREE.Mesh(sphere, hair); fringe.scale.set(0.12, 0.045, 0.06); fringe.position.set(0.02, 0.1, 0.095); fringe.rotation.z = -0.25; headG.add(fringe)
   for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(sphere, eye); e.scale.setScalar(0.02); e.position.set(s * 0.055, 1.46, 0.145); g.add(e)
+    const ear = new THREE.Mesh(sphere, skin); ear.scale.set(0.025, 0.04, 0.03); ear.position.set(s * 0.135, -0.005, 0); headG.add(ear)
+    const ew = new THREE.Mesh(sphere, white); ew.scale.set(0.026, 0.022, 0.012); ew.position.set(s * 0.05, 0.015, 0.128); headG.add(ew)
+    const pu = new THREE.Mesh(sphere, dark); pu.scale.setScalar(0.013); pu.position.set(s * 0.05, 0.013, 0.139); headG.add(pu)
+    const br = new THREE.Mesh(sphere, hair); br.scale.set(0.03, 0.008, 0.01); br.position.set(s * 0.05, 0.055, 0.13); br.rotation.z = s * -0.15; headG.add(br)
   }
-  const limb = (m: THREE.Material, x: number, y: number, len: number, r: number) => {
-    const pivot = new THREE.Group(); pivot.position.set(x, y, 0)
-    const mesh = new THREE.Mesh(cyl, m); mesh.scale.set(r, len, r); mesh.position.y = -len / 2
-    pivot.add(mesh); g.add(pivot); return pivot
+  const nose = new THREE.Mesh(sphere, skin); nose.scale.set(0.018, 0.025, 0.022); nose.position.set(0, -0.02, 0.142); headG.add(nose)
+  const smile = new THREE.Mesh(geo('smile', () => new THREE.TorusGeometry(0.035, 0.007, 6, 16, Math.PI)), lip)
+  smile.rotation.z = Math.PI; smile.position.set(0, -0.055, 0.128); headG.add(smile)
+
+  // qo'l-oyoqlar: yelka/son atrofida aylanadi
+  const pivot = (x: number, y: number) => { const p = new THREE.Group(); p.position.set(x, y, 0); body.add(p); return p }
+  const seg = (parent: THREE.Object3D, m: THREE.Material, len: number, r: number, y = 0) => {
+    const mesh = new THREE.Mesh(limbG, m); mesh.scale.set(r, len, r); mesh.position.y = y - len / 2; parent.add(mesh); return mesh
   }
-  const legs = [limb(pants, -0.09, 0.72, 0.7, 0.075), limb(pants, 0.09, 0.72, 0.7, 0.075)]
-  const arms = [limb(shirt, -0.26, 1.22, 0.55, 0.055), limb(shirt, 0.26, 1.22, 0.55, 0.055)]
+  const legs = [-1, 1].map(s => {
+    const p = pivot(s * 0.085, 0.84)
+    seg(p, pants, 0.8, 0.075)
+    const f = new THREE.Mesh(cap, shoe); f.scale.set(0.055, 0.06, 0.05); f.rotation.x = Math.PI / 2; f.position.set(0, -0.8, 0.04); p.add(f)
+    return p
+  })
+  const arms = [-1, 1].map(s => {
+    const p = pivot(s * 0.235, 1.33); p.rotation.z = s * 0.08
+    const j = new THREE.Mesh(sphere, shirt); j.scale.setScalar(0.065); p.add(j)
+    seg(p, shirt, 0.3, 0.058)
+    seg(p, skin, 0.24, 0.042, -0.3)
+    const hand = new THREE.Mesh(sphere, skin); hand.scale.set(0.045, 0.055, 0.04); hand.position.y = -0.57; p.add(hand)
+    return p
+  })
   return {
-    group: g, height: 1.75,
+    group: g, height: 1.78,
     animate(t, speed) {
       const k = Math.min(speed / 2.6, 1)
-      const sw = Math.sin(t * 8) * 0.6 * k
+      const sw = Math.sin(t * 8) * 0.55 * k
       legs[0].rotation.x = sw; legs[1].rotation.x = -sw
       arms[0].rotation.x = -sw * 0.8; arms[1].rotation.x = sw * 0.8
-      g.children[0].position.y = 1.0 + Math.abs(Math.sin(t * 8)) * 0.03 * k
+      body.position.y = Math.abs(Math.sin(t * 8)) * 0.03 * k
+      headG.rotation.y = k ? 0 : Math.sin(t * 0.6) * 0.15 // turganda atrofga qaraydi
     },
-    dispose: mats([shirt, pants, skin, hair, eye]),
+    dispose: mats([shirt, pants, skin, hair, shoe, white, dark, lip]),
   }
 }
 

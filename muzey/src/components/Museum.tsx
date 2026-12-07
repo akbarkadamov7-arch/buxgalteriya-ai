@@ -19,14 +19,14 @@ function storedName() { try { return localStorage.getItem(NAME_KEY) ?? '' } catc
 // Boshqa mehmondan kelgan presence — ishonchsiz ma'lumot: tekshirib olamiz.
 function readPeer(key: string, p: Record<string, any>): (PeerView & { msg?: { id: string; text: string } }) | null {
   const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null)
-  const x = num(p.x, -10, 10), z = num(p.z, -500, 5), yaw = num(p.yaw, -1e4, 1e4)
+  const x = num(p.x, -20, 20), z = num(p.z, -40, 5), yaw = num(p.yaw, -1e4, 1e4), y = num(p.y, 0, 20) ?? 0
   if (x === null || z === null || yaw === null) return null
   const name = typeof p.name === 'string' ? p.name.slice(0, 24) : ''
   const mascot = MASCOTS.includes(p.mascot) ? p.mascot : 'penguin'
   const color = typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : '#888888'
   const m = p.msg
   const msg = m && typeof m.id === 'string' && typeof m.text === 'string' ? { id: m.id.slice(0, 40), text: m.text.slice(0, 300) } : undefined
-  return { key, name, mascot, color, x, z, yaw, msg }
+  return { key, name, mascot, color, x, y, z, yaw, msg }
 }
 
 type Props = { state: MuseumState; canEdit: boolean; onEdit: () => void; onShare: () => void; onHome: () => void }
@@ -38,6 +38,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
   const roomRef = useRef<any>(null)
   const [me, setMe] = useState<Me | null>(state.id ? null : { name: '', mascot: state.mascot, color: COLORS[0] })
   const [ready, setReady] = useState(false)
+  const [floor, setFloor] = useState<[number, number]>([0, 1])
   const [hint, setHint] = useState(true)
   const [duo, setDuo] = useState<'connecting' | 'on' | 'off'>(state.id ? 'connecting' : 'off')
   const [others, setOthers] = useState<PeerView[]>([])
@@ -64,6 +65,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       title: state.title.trim() || t('editor.default_name'),
       mascot: me.mascot, color: me.color, name: me.name, sign: state.sign?.trim() || t('marry.ph'),
       onReady: () => setReady(true),
+      onFloor: (f, n) => setFloor([f, n]),
       onMove: s => roomRef.current?.presence(s).catch(() => {}),
     })
     handle.current = h
@@ -172,7 +174,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
             <span className={`h-2 w-2 rounded-full ${duo === 'on' && others.length ? 'bg-emerald-400' : duo === 'on' ? 'pulse-dot bg-amber-300' : 'bg-white/40'}`} />
             <span className="max-w-[60vw] truncate">{status}</span>
             {duo === 'on' && others[0] && (
-              <button className="rounded-full bg-white/20 px-2 py-0.5 hover:bg-white/30" onClick={() => handle.current?.goTo(others[0].x, others[0].z)}>{t('duo.go')}</button>
+              <button className="rounded-full bg-white/20 px-2 py-0.5 hover:bg-white/30" onClick={() => handle.current?.goTo(others[0].x, others[0].y, others[0].z)}>{t('duo.go')}</button>
             )}
           </div>
         </div>
@@ -185,6 +187,12 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       {hint && ready && !chatOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4 sm:bottom-8">
           <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{touch ? t('museum.hint_mob') : t('museum.hint_desk')}</p>
+        </div>
+      )}
+
+      {ready && floor[1] > 1 && (
+        <div className="pointer-events-none absolute bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+8.75rem)] left-5 rounded-full bg-ink/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
+          ▲ {t('museum.floor', { n: String(floor[0] + 1), total: String(floor[1]) })}
         </div>
       )}
 

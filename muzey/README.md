@@ -36,7 +36,11 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Bosh sahifa: hero, drag & drop tanlagich, sharhlar karuseli, "Qanday ishlaydi", sahnalar, narxlar, FAQ, footer
 - Fayllarni tayyorlash: EXIF bo‘yicha burish, 2048 px gacha kichraytirish, limitlar (`src/media.ts`)
 - Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul / Klassik / Bog‘ / Kosmos / Marry me), asosiy rasm (★), qo‘shish/o‘chirish
-- 3D muzey (`src/museum/scene.ts`): zallar va arkalar, nom yozilgan peshtoq, ramkalar, kechki
+- Ko'p qavatli bino (`src/museum/building.ts`): 2 qavat (15 tagacha rasm) yoki 3 qavat; markazda
+  atrium va balkonlar, qavatlar orasida zinapoya, har qavatda ikki yon zal (o'rtasida ko'rgazma devori)
+  va orqa zal. Asosiy rasm eng yuqori qavatdagi orqa zalda. Rasmlar qavatlarga teng taqsimlanadi,
+  bo'sh devorlarga kod bilan chizilgan bezak kartinalar osiladi (`src/museum/art.ts`)
+- 3D muzey (`src/museum/scene.ts`): nom yozilgan peshtoq, ramkalar, kechki
   sahnada iliq yorug‘lik, videolar 3 m ga yaqinlashganda o‘zi qo‘yiladi, devorlarga urilish,
   kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash;
   ekranda doimiy joystik (chap pastda) har qanday qurilmada ishlaydi. Personaj yurish
