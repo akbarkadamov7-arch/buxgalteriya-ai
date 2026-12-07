@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { BRAND, LIMITS, PRICING, REVIEWS } from '../brand'
 import { fmtNum, useI18n, type Key } from '../i18n'
 import type { MineEntry } from '../platform'
+import { THEME_LOOK } from './Editor'
 import { Confirm, LangSwitch, Logo } from './ui'
 
 export function Header() {
@@ -164,23 +165,23 @@ export function Home({ busy, notice, onFiles, mine, onOpen, onDelete }: HomeProp
         {/* Sahnalar */}
         <section className="pb-20">
           <h2 className="mb-6 font-serif text-3xl font-semibold">{t('themes.title')}</h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            {([
-              ['light', 'from-[#fffaf2] to-[#efe6da]', 'text-ink'],
-              ['dark', 'from-[#3a2c22] to-[#14100c]', 'text-white'],
-              ['rose', 'from-[#ffe9ec] to-[#f6c3cb]', 'text-ink'],
-            ] as const).map(([k, g, c]) => (
-              <div key={k} className={`overflow-hidden rounded-3xl bg-gradient-to-b ${g} ${c} p-6 ring-1 ring-ink/5`}>
-                <div className="mb-6 flex h-28 items-end justify-center gap-3">
-                  {[14, 20, 14].map((h, i) => (
-                    <div key={i} className={`w-14 rounded-sm ring-4 ${k === 'dark' ? 'ring-[#b98b4e] shadow-[0_-30px_40px_-10px_rgba(255,214,140,.55)]' : 'ring-white shadow-md'}`}
-                      style={{ height: h * 4, background: ['#f3c9a3', '#9fb6cc', '#e8a0aa'][i] }} />
-                  ))}
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {THEME_LOOK.map(th => {
+              const dark = th.id === 'dark' || th.id === 'classic' || th.id === 'space'
+              return (
+                <div key={th.id} className={`overflow-hidden rounded-3xl p-5 ring-1 ring-ink/5 ${dark ? 'text-white' : 'text-ink'} ${th.id === 'marry' ? 'col-span-2' : ''}`} style={{ background: th.bg }}>
+                  <div className="mb-5 flex h-20 items-end justify-center gap-2.5">
+                    {th.id === 'marry'
+                      ? <span className="font-serif text-4xl italic text-rose-dark">Marry me?</span>
+                      : [14, 19, 14].map((h, i) => (
+                        <div key={i} className="w-10 rounded-sm shadow-md" style={{ height: h * 4, background: ['#f3c9a3', '#9fb6cc', '#e8a0aa'][i], boxShadow: `0 0 0 4px ${th.frame}${th.id === 'space' ? ', 0 0 18px #7df9ff' : ''}` }} />
+                      ))}
+                  </div>
+                  <h3 className="font-serif text-xl font-semibold">{t(`themes.${th.id}` as Key)}</h3>
+                  <p className="mt-1 text-sm opacity-80">{t(`themes.${th.id}.text` as Key)}</p>
                 </div>
-                <h3 className="font-serif text-xl font-semibold">{t(`themes.${k}` as Key)}</h3>
-                <p className="mt-1 text-sm opacity-75">{t(`themes.${k}.text` as Key)}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </section>
 

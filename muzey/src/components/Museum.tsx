@@ -62,7 +62,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
     const h = createMuseum(host.current!, {
       items: state.items, mainId: state.mainId, theme: state.theme,
       title: state.title.trim() || t('editor.default_name'),
-      mascot: me.mascot, color: me.color, name: me.name,
+      mascot: me.mascot, color: me.color, name: me.name, sign: state.sign?.trim() || t('marry.ph'),
       onReady: () => setReady(true),
       onMove: s => roomRef.current?.presence(s).catch(() => {}),
     })
@@ -188,6 +188,8 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
         </div>
       )}
 
+      {ready && <Joystick onChange={(x, y) => handle.current?.setJoy(x, y)} />}
+
       {duo === 'on' && (
         <Chat open={chatOpen} unread={unread} msgs={chat} onSend={send}
           onToggle={() => { setChatOpen(o => !o); setUnread(0) }} />
@@ -267,6 +269,33 @@ function Chat({ open, unread, msgs, onSend, onToggle }: { open: boolean; unread:
           className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-base outline-none focus:border-rose" />
         <button className="btn-rose !px-4 !py-2.5 text-sm" disabled={!text.trim()}>{t('chat.send')}</button>
       </form>
+    </div>
+  )
+}
+
+// Ekrandagi joystik: barmoq yoki sichqoncha bilan suriladi, qo'yib yuborilsa markazga qaytadi.
+function Joystick({ onChange }: { onChange: (x: number, y: number) => void }) {
+  const base = useRef<HTMLDivElement>(null)
+  const [knob, setKnob] = useState({ x: 0, y: 0 })
+  const id = useRef(-1)
+  const R = 44
+  const move = (e: React.PointerEvent) => {
+    const r = base.current!.getBoundingClientRect()
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2)
+    const d = Math.hypot(dx, dy)
+    if (d > R) { dx = dx / d * R; dy = dy / d * R }
+    setKnob({ x: dx, y: dy })
+    onChange(dx / R, dy / R)
+  }
+  const end = () => { id.current = -1; setKnob({ x: 0, y: 0 }); onChange(0, 0) }
+  return (
+    <div ref={base} role="application" aria-label="Joystick"
+      className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-5 h-32 w-32 touch-none select-none rounded-full bg-white/25 ring-2 ring-white/60 backdrop-blur-sm"
+      onPointerDown={e => { e.stopPropagation(); id.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); move(e) }}
+      onPointerMove={e => e.pointerId === id.current && move(e)}
+      onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 rounded-full bg-white shadow-lg ring-1 ring-ink/10"
+        style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }} />
     </div>
   )
 }

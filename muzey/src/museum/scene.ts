@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Mascot, Media, Theme } from '../media'
 import { makeAvatar, textSprite, type Avatar } from './avatars'
+import { addDecor } from './decor'
 
 // Galereya o'lchamlari (metr)
 const W = 6 // koridor kengligi
@@ -10,16 +11,38 @@ const EYE = 1.65
 const DOOR = 2.2 // zal eshigi kengligi
 const PER_HALL = 6 // har zaldagi rasmlar soni
 
-const PALETTE: Record<Theme, { wall: number; floor: [string, string]; ceil: number; frame: number; bg: number; fog: number; amb: number; sign: string; signBg: string }> = {
-  light: { wall: 0xf7f2ea, floor: ['#c9a27a', '#b88f66'], ceil: 0xffffff, frame: 0xffffff, bg: 0xf6f1ea, fog: 0xf6f1ea, amb: 1.25, sign: '#1f1b16', signBg: '#fbf8f3' },
-  dark: { wall: 0x2b2420, floor: ['#3b2a1e', '#2f2118'], ceil: 0x15110e, frame: 0xb98b4e, bg: 0x0c0907, fog: 0x0c0907, amb: 0.6, sign: '#f6e3c0', signBg: '#1a1411' },
-  rose: { wall: 0xfbe3e7, floor: ['#e6c0b0', '#d9ad9c'], ceil: 0xfff6f7, frame: 0xfffafa, bg: 0xfde7ea, fog: 0xfde7ea, amb: 1.15, sign: '#c23249', signBg: '#fff6f7' },
+type Pal = {
+  wall: number; floor: [string, string]; floorKind: 'wood' | 'marble' | 'grass'; ceiling: boolean; ceil: number
+  frame: number; metal: number; neon?: boolean; bg: number; fog: [number, number]; amb: number; ground: number
+  sign: string; signBg: string; lamp: number; lampI: number; strip: number; glow: boolean; skirt: number
+}
+const PALETTE: Record<Theme, Pal> = {
+  light: { wall: 0xf7f2ea, floor: ['#c9a27a', '#b88f66'], floorKind: 'wood', ceiling: true, ceil: 0xffffff, frame: 0xffffff, metal: 0, bg: 0xf6f1ea, fog: [10, 40], amb: 1.25, ground: 0xd8c8b4, sign: '#1f1b16', signBg: '#fbf8f3', lamp: 0xfff4e6, lampI: 6, strip: 0xffffff, glow: false, skirt: 0xe8ddcf },
+  dark: { wall: 0x2b2420, floor: ['#3b2a1e', '#2f2118'], floorKind: 'wood', ceiling: true, ceil: 0x15110e, frame: 0xb98b4e, metal: 0.6, bg: 0x0c0907, fog: [10, 40], amb: 0.6, ground: 0x221a14, sign: '#f6e3c0', signBg: '#1a1411', lamp: 0xffc98a, lampI: 4, strip: 0x3a2e24, glow: true, skirt: 0x1a1411 },
+  rose: { wall: 0xfbe3e7, floor: ['#e6c0b0', '#d9ad9c'], floorKind: 'wood', ceiling: true, ceil: 0xfff6f7, frame: 0xfffafa, metal: 0, bg: 0xfde7ea, fog: [10, 40], amb: 1.15, ground: 0xe8b8c0, sign: '#c23249', signBg: '#fff6f7', lamp: 0xfff0f2, lampI: 6, strip: 0xffffff, glow: false, skirt: 0xf3cdd4 },
+  classic: { wall: 0x7a1f2b, floor: ['#f2efe9', '#2b2b2e'], floorKind: 'marble', ceiling: true, ceil: 0xf6efe2, frame: 0xc9a14a, metal: 0.8, bg: 0x1b0e10, fog: [12, 45], amb: 0.95, ground: 0x3a2020, sign: '#c9a14a', signBg: '#2a1014', lamp: 0xffe2b0, lampI: 6, strip: 0xfff3d6, glow: true, skirt: 0xc9a14a },
+  garden: { wall: 0xdfe9d6, floor: ['#7fb069', '#6a9c58'], floorKind: 'grass', ceiling: false, ceil: 0xffffff, frame: 0xffffff, metal: 0, bg: 0xaed8f2, fog: [18, 70], amb: 1.45, ground: 0x7fb069, sign: '#2f5d2a', signBg: '#f6fbf2', lamp: 0xfffbe8, lampI: 3, strip: 0xffffff, glow: false, skirt: 0x8a6b4a },
+  space: { wall: 0x1a1c3a, floor: ['#22265a', '#15173a'], floorKind: 'marble', ceiling: false, ceil: 0x000000, frame: 0x7df9ff, metal: 0.2, neon: true, bg: 0x05061a, fog: [25, 90], amb: 0.75, ground: 0x0a0b20, sign: '#7df9ff', signBg: '#0b0d2a', lamp: 0x9fb4ff, lampI: 5, strip: 0x7df9ff, glow: true, skirt: 0x7df9ff },
+  marry: { wall: 0xfff3f0, floor: ['#f6e8e2', '#ead5cc'], floorKind: 'marble', ceiling: true, ceil: 0xfffafa, frame: 0xe8c68e, metal: 0.5, bg: 0xffeef1, fog: [10, 40], amb: 1.2, ground: 0xf0c8cf, sign: '#c23249', signBg: '#fffafa', lamp: 0xfff0e8, lampI: 6, strip: 0xffffff, glow: false, skirt: 0xe8c68e },
 }
 
-function floorTexture(a: string, b: string) {
+function floorTexture(a: string, b: string, kind: Pal['floorKind'] = 'wood') {
   const c = document.createElement('canvas')
   c.width = 512; c.height = 512
   const g = c.getContext('2d')!
+  if (kind !== 'wood') {
+    if (kind === 'marble') {
+      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? b : a; g.fillRect(x * 128, y * 128, 128, 128) }
+      g.strokeStyle = 'rgba(255,255,255,.08)'
+      for (let k = 0; k < 30; k++) { g.beginPath(); g.moveTo(Math.random() * 512, Math.random() * 512); g.bezierCurveTo(Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512); g.stroke() }
+    } else {
+      g.fillStyle = a; g.fillRect(0, 0, 512, 512)
+      for (let k = 0; k < 6000; k++) { g.fillStyle = Math.random() < 0.5 ? b : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 5 + Math.random() * 6) }
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+    return t
+  }
   for (let i = 0; i < 8; i++) {
     g.fillStyle = i % 2 ? a : b
     g.fillRect(0, i * 64, 512, 64)
@@ -83,6 +106,7 @@ export type MuseumHandle = {
   reset: () => void
   dispose: () => void
   setPeers: (peers: PeerView[]) => void
+  setJoy: (x: number, y: number) => void // ekrandagi joystik: -1..1
   bubble: (key: string, text: string) => void // key 'me' — o'zimning personajim
   goTo: (x: number, z: number) => void
   resend: () => void // joriy joyni qayta yuborish (xonaga ulangandan keyin)
@@ -92,7 +116,7 @@ export function createMuseum(
   host: HTMLElement,
   opts: {
     items: Media[]; mainId: string | null; title: string; theme: Theme; onReady?: () => void
-    mascot: Mascot; color: string; name?: string; onMove?: (s: MoveState) => void
+    mascot: Mascot; color: string; name?: string; onMove?: (s: MoveState) => void; sign?: string
   },
 ): MuseumHandle {
   const pal = PALETTE[opts.theme]
@@ -106,7 +130,7 @@ export function createMuseum(
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(pal.bg)
-  scene.fog = new THREE.Fog(pal.fog, 10, 40)
+  scene.fog = new THREE.Fog(pal.bg, pal.fog[0], pal.fog[1])
   const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100)
 
   // --- Joylashtirish ---
@@ -126,23 +150,26 @@ export function createMuseum(
   })
   const END = z - 6 // oxirgi zal to'ri
   if (halls > 0 && rest.length) partitions.push(z - 1.6)
-  if (mainItem) slots.push({ item: mainItem, pos: new THREE.Vector3(0, 1.85, END + 0.02), rotY: 0, maxW: 3.6, maxH: 2.4 })
+  const marry = opts.theme === 'marry'
+  if (mainItem) slots.push({ item: mainItem, pos: new THREE.Vector3(0, marry ? 2.25 : 1.85, END + 0.02), rotY: 0, maxW: marry ? 2.6 : 3.6, maxH: marry ? 1.45 : 2.4 })
   const LEN = -END
 
   // --- Bino ---
   const disposables: { dispose: () => void }[] = []
   const track = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x)
   const wallMat = track(new THREE.MeshStandardMaterial({ color: pal.wall, roughness: 0.95 }))
-  const ftex = track(floorTexture(...pal.floor))
+  const ftex = track(floorTexture(pal.floor[0], pal.floor[1], pal.floorKind))
   ftex.repeat.set(W / 3, LEN / 3)
-  const floorMat = track(new THREE.MeshStandardMaterial({ map: ftex, roughness: 0.6, metalness: 0.05 }))
+  const floorMat = track(new THREE.MeshStandardMaterial({ map: ftex, roughness: pal.floorKind === 'marble' ? 0.25 : pal.floorKind === 'grass' ? 1 : 0.6, metalness: 0.05 }))
   const ceilMat = track(new THREE.MeshStandardMaterial({ color: pal.ceil, roughness: 1 }))
   const plane = (w: number, h: number) => track(new THREE.PlaneGeometry(w, h))
 
   const floor = new THREE.Mesh(plane(W, LEN), floorMat)
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -LEN / 2); scene.add(floor)
-  const ceil = new THREE.Mesh(plane(W, LEN), ceilMat)
-  ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, -LEN / 2); scene.add(ceil)
+  if (pal.ceiling) {
+    const ceil = new THREE.Mesh(plane(W, LEN), ceilMat)
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, H, -LEN / 2); scene.add(ceil)
+  }
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(plane(LEN, H), wallMat)
     w.rotation.y = -s * Math.PI / 2; w.position.set(s * W / 2, H / 2, -LEN / 2); scene.add(w)
@@ -153,7 +180,7 @@ export function createMuseum(
   backWall.rotation.y = Math.PI; backWall.position.set(0, H / 2, 0); scene.add(backWall)
 
   // Plintus
-  const skirtMat = track(new THREE.MeshStandardMaterial({ color: opts.theme === 'dark' ? 0x1a1411 : 0xe8ddcf }))
+  const skirtMat = track(new THREE.MeshStandardMaterial({ color: pal.skirt, metalness: pal.metal * 0.5, emissive: pal.neon ? pal.skirt : 0x000000, emissiveIntensity: pal.neon ? 0.8 : 0 }))
   for (const s of [-1, 1]) {
     const sk = new THREE.Mesh(track(new THREE.BoxGeometry(0.04, 0.12, LEN)), skirtMat)
     sk.position.set(s * (W / 2 - 0.02), 0.06, -LEN / 2); scene.add(sk)
@@ -176,24 +203,36 @@ export function createMuseum(
   sign.position.set(0, 2.88, partitions[0] + 0.16); scene.add(sign)
 
   // --- Yorug'lik ---
-  scene.add(new THREE.HemisphereLight(0xffffff, opts.theme === 'dark' ? 0x221a14 : 0xd8c8b4, pal.amb))
+  scene.add(new THREE.HemisphereLight(0xffffff, pal.ground, pal.amb))
   const lamps = Math.ceil(LEN / 6)
-  const stripMat = track(new THREE.MeshBasicMaterial({ color: opts.theme === 'dark' ? 0x3a2e24 : 0xffffff }))
+  const stripMat = track(new THREE.MeshBasicMaterial({ color: pal.strip }))
   const stripGeo = plane(1.2, 0.25)
   for (let i = 0; i < lamps; i++) {
     const lz = -3 - i * 6
-    const strip = new THREE.Mesh(stripGeo, stripMat)
-    strip.rotation.x = Math.PI / 2; strip.position.set(0, H - 0.01, lz); scene.add(strip)
+    if (pal.ceiling) {
+      const strip = new THREE.Mesh(stripGeo, stripMat)
+      strip.rotation.x = Math.PI / 2; strip.position.set(0, H - 0.01, lz); scene.add(strip)
+    }
     if (i < 8) {
-      const pl = new THREE.PointLight(opts.theme === 'dark' ? 0xffc98a : 0xfff4e6, opts.theme === 'dark' ? 4 : 6, 9, 1.6)
+      const pl = new THREE.PointLight(pal.lamp, pal.lampI, 9, 1.6)
       pl.position.set(0, H - 0.3, lz); scene.add(pl)
     }
   }
 
+  // --- Bezaklar ---
+  const pairZs = [...new Set(slots.filter(x => x.rotY !== 0).map(x => +x.pos.z.toFixed(2)))]
+  const gaps = pairZs.map(z => z + STEP / 2).filter(g => partitions.every(p => Math.abs(g - p) > 0.8) && g < -2.5)
+  if (pairZs.length) { const last = pairZs[pairZs.length - 1] - STEP / 2; if (partitions.every(p => Math.abs(last - p) > 0.8)) gaps.push(last) }
+  const decor = addDecor(scene, { theme: opts.theme, W, H, END, LEN, partitions, gaps, sign: opts.sign })
+  // ustun/daraxt/royalga kirib ketmaslik
+  const obstacles: { x: number; z: number; r: number }[] = []
+  if (opts.theme === 'classic' || opts.theme === 'garden') for (const g of gaps) for (const s2 of [-1, 1]) obstacles.push({ x: s2 * (W / 2 - (opts.theme === 'garden' ? 0.45 : 0.3)), z: g, r: opts.theme === 'garden' ? 0.35 : 0.25 })
+  if (marry) obstacles.push({ x: -W / 2 + 1.3, z: END + 4.2 - 0.6, r: 0.95 })
+
   // --- Rasmlar ---
   const loader = new THREE.TextureLoader()
-  const frameMat = track(new THREE.MeshStandardMaterial({ color: pal.frame, roughness: 0.4, metalness: opts.theme === 'dark' ? 0.6 : 0 }))
-  const glowTex = opts.theme === 'dark' ? track(glowTexture()) : null
+  const frameMat = track(new THREE.MeshStandardMaterial({ color: pal.frame, roughness: 0.4, metalness: pal.metal, emissive: pal.neon ? pal.frame : 0x000000, emissiveIntensity: pal.neon ? 0.9 : 0 }))
+  const glowTex = pal.glow ? track(glowTexture()) : null
   const glowMat = glowTex ? track(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) : null
   const videos: VideoSlot[] = []
   const pictures: THREE.Mesh[] = []
@@ -240,10 +279,10 @@ export function createMuseum(
   }
 
   // --- Boshqaruv ---
-  let yaw = 0, pitch = 0
+  let yaw = 0, pitch = 0, heading = 0
   const START_Z = -1.6
   // mehmonlar bir-birining ustiga tushmasin: kirishda biroz tasodifiy joy
-  const START_X = opts.onMove ? (Math.random() - 0.5) * 2.4 : 0
+  const START_X = opts.onMove ? (Math.random() - 0.5) * 1.2 : 0
   const pos = new THREE.Vector3(START_X, EYE, START_Z)
   const keys = new Set<string>()
   // Uchinchi shaxs: personaj tanlangan bo'lsa, kamera uning orqasidan kuzatadi
@@ -261,7 +300,7 @@ export function createMuseum(
     scene.remove(r.av.group); r.av.dispose(); r.label.dispose(); remotes.delete(k)
     const b = bubbles.get(k); if (b) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
   }
-  const joy = { id: -1, sx: 0, sy: 0, x: 0, y: 0 }
+  const joy = { x: 0, y: 0 }
   const look = { id: -1, x: 0, y: 0 }
   const el = renderer.domElement
 
@@ -275,17 +314,12 @@ export function createMuseum(
   const isTouch = (e: PointerEvent) => e.pointerType === 'touch'
   const onDown = (e: PointerEvent) => {
     el.setPointerCapture(e.pointerId)
-    if (isTouch(e) && e.clientX < el.clientWidth / 2 && joy.id < 0) {
-      Object.assign(joy, { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: 0, y: 0 })
-    } else if (look.id < 0) {
+    if (look.id < 0) {
       Object.assign(look, { id: e.pointerId, x: e.clientX, y: e.clientY })
     }
   }
   const onMove = (e: PointerEvent) => {
-    if (e.pointerId === joy.id) {
-      joy.x = Math.max(-1, Math.min(1, (e.clientX - joy.sx) / 60))
-      joy.y = Math.max(-1, Math.min(1, (e.clientY - joy.sy) / 60))
-    } else if (e.pointerId === look.id) {
+    if (e.pointerId === look.id) {
       const k = isTouch(e) ? 0.006 : 0.004
       yaw -= (e.clientX - look.x) * k
       pitch = Math.max(-1.1, Math.min(1.1, pitch - (e.clientY - look.y) * k))
@@ -293,7 +327,6 @@ export function createMuseum(
     }
   }
   const onUp = (e: PointerEvent) => {
-    if (e.pointerId === joy.id) Object.assign(joy, { id: -1, x: 0, y: 0 })
     if (e.pointerId === look.id) look.id = -1
   }
   addEventListener('keydown', onKey); addEventListener('keyup', onKey)
@@ -314,11 +347,16 @@ export function createMuseum(
   function collide(from: THREE.Vector3, to: THREE.Vector3) {
     to.x = Math.max(-W / 2 + R, Math.min(W / 2 - R, to.x))
     to.z = Math.max(END + R + 0.6, Math.min(-R, to.z))
+    for (const o of obstacles) {
+      const dx = to.x - o.x, dz = to.z - o.z, dd = Math.hypot(dx, dz), min = o.r + R * 0.8
+      if (dd < min && dd > 1e-4) { to.x = o.x + dx / dd * min; to.z = o.z + dz / dd * min }
+    }
     for (const pz of partitions) {
       const nearWall = Math.abs(to.z - pz) < 0.15 + R
       if (nearWall && Math.abs(to.x) > DOOR / 2 - R) {
         // eshik ochiqligidan tashqarida — arka devoriga kirmaslik
-        if (Math.abs(from.z - pz) >= 0.15 + R) to.z = from.z
+        // arka devoriga urildi: eshik tomonga sirpanib o'tadi
+        if (Math.abs(from.z - pz) >= 0.15 + R) { to.z = from.z; to.x -= Math.sign(to.x) * Math.min(0.06, Math.abs(to.x) - (DOOR / 2 - R) + 0.01) }
         else to.x = Math.sign(to.x) * (DOOR / 2 - R)
       }
     }
@@ -342,12 +380,19 @@ export function createMuseum(
     right.set(Math.cos(yaw), 0, -Math.sin(yaw))
     const speed = 2.6
     next.copy(pos).addScaledVector(fwd, -my * speed * dt).addScaledVector(right, mx * speed * dt)
+    // personaj yuradigan tomonga qaraydi (orqaga yursa — orqaga)
+    if (Math.abs(mx) + Math.abs(my) > 0.1) {
+      const dx = next.x - pos.x, dz = next.z - pos.z
+      const target = Math.atan2(-dx, -dz)
+      let dh = target - heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh))
+      heading += dh * Math.min(1, dt * 12)
+    }
     collide(pos, next); pos.copy(next)
     const moving = Math.abs(mx) + Math.abs(my) > 0.1
     const t = clock.elapsedTime
     if (me) {
       me.group.position.set(pos.x, 0, pos.z)
-      me.group.rotation.y = yaw + Math.PI
+      me.group.rotation.y = heading + Math.PI
       me.animate(t, moving ? speed : 0)
       // kamera orqada va biroz yuqorida; devor ichiga kirmasin
       const d = 2.1
@@ -378,9 +423,11 @@ export function createMuseum(
       if (now > b.until) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
     }
 
+    decor.update(t, dt, pos)
+
     // o'z holatimni yuborish (~10 marta/s, faqat o'zgarsa)
     if (opts.onMove && now - lastSent > 100) {
-      const st = { x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(2) }
+      const st = { x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), yaw: +(me ? heading : yaw).toFixed(2) }
       if (st.x !== sent.x || st.z !== sent.z || st.yaw !== sent.yaw) { opts.onMove(st); sent = st; lastSent = now }
     }
     if (import.meta.env.DEV || (window as any).__museumDebug) (window as any).__museumPos = { x: pos.x, z: pos.z, yaw, END, partitions, cam: camera.position.toArray(), remotes: [...remotes.values()].map(r => [r.name, r.x, r.z, r.tx, r.tz]) }
@@ -424,19 +471,21 @@ export function createMuseum(
       host.group.add(sp.sprite)
       bubbles.set(key, { sp, until: performance.now() + 7000 })
     },
+    setJoy(x, y) { joy.x = Math.max(-1, Math.min(1, x)); joy.y = Math.max(-1, Math.min(1, y)) },
     resend() { sent = { x: NaN, z: NaN, yaw: NaN } },
     goTo(x, z) {
       const to = new THREE.Vector3(x, EYE, z + 1.2)
       to.x = Math.max(-W / 2 + R, Math.min(W / 2 - R, to.x))
       to.z = Math.max(END + R + 0.6, Math.min(-R, to.z))
-      pos.copy(to); yaw = 0
+      pos.copy(to); yaw = 0; heading = 0
     },
-    reset() { pos.set(START_X, EYE, START_Z); yaw = 0; pitch = third ? -0.12 : 0 },
+    reset() { pos.set(START_X, EYE, START_Z); yaw = 0; heading = 0; pitch = third ? -0.12 : 0 },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect()
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
       videos.forEach(v => { v.video.pause(); v.video.removeAttribute('src'); v.video.load() })
       disposables.forEach(d => d.dispose())
+      decor.dispose()
       for (const k of [...remotes.keys()]) dropRemote(k)
       for (const b of bubbles.values()) b.sp.dispose()
       me?.dispose()

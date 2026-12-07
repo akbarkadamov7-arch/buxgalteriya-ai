@@ -3,10 +3,14 @@ import { useI18n, type Key } from '../i18n'
 import type { Mascot, Media, MuseumState, Theme } from '../media'
 import { Confirm, LangSwitch, Logo } from './ui'
 
-const THEMES: { id: Theme; bg: string }[] = [
-  { id: 'light', bg: 'linear-gradient(#fffaf2,#e9dfd1)' },
-  { id: 'dark', bg: 'linear-gradient(#3a2c22,#14100c)' },
-  { id: 'rose', bg: 'linear-gradient(#ffe9ec,#f2b9c3)' },
+export const THEME_LOOK: { id: Theme; bg: string; frame: string }[] = [
+  { id: 'light', bg: 'linear-gradient(#fffaf2,#e9dfd1)', frame: '#ffffff' },
+  { id: 'dark', bg: 'linear-gradient(#3a2c22,#14100c)', frame: '#b98b4e' },
+  { id: 'rose', bg: 'linear-gradient(#ffe9ec,#f2b9c3)', frame: '#fffafa' },
+  { id: 'classic', bg: 'linear-gradient(#8a2633,#4a121a)', frame: '#c9a14a' },
+  { id: 'garden', bg: 'linear-gradient(#aed8f2 55%,#7fb069 55%)', frame: '#ffffff' },
+  { id: 'space', bg: 'radial-gradient(circle at 70% 30%,#3b3f8f,#05061a 70%)', frame: '#7df9ff' },
+  { id: 'marry', bg: 'linear-gradient(#ffeef1,#f6c3cb)', frame: '#e8c68e' },
 ]
 
 export const MASCOTS: { id: Mascot; icon: string }[] = [
@@ -68,15 +72,27 @@ export function Editor({ state, busy, saving, notice, onChange, onAdd, onRemove,
 
         <section className="card p-5">
           <h2 className="text-sm font-bold">{t('editor.theme')}</h2>
-          <div className="mt-3 grid grid-cols-3 gap-3">
-            {THEMES.map(th => (
+          <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {THEME_LOOK.map(th => (
               <button key={th.id} onClick={() => set({ theme: th.id })}
                 className={`rounded-2xl p-1.5 text-left transition ${state.theme === th.id ? 'ring-2 ring-rose' : 'ring-1 ring-line'}`}>
-                <div className="h-16 rounded-xl" style={{ background: th.bg }} />
+                <div className="relative grid h-16 place-items-center rounded-xl" style={{ background: th.bg }}>
+                  {th.id === 'marry' ? <span className="font-serif text-lg italic text-rose-dark">♥</span>
+                    : <span className="h-8 w-10 rounded-sm border-[3px] bg-white/40" style={{ borderColor: th.frame }} />}
+                </div>
                 <div className="px-1.5 pb-1 pt-2 text-sm font-semibold">{t(`themes.${th.id}` as Key)}</div>
               </button>
             ))}
           </div>
+          {state.theme === 'marry' && (
+            <div className="mt-4 rounded-2xl bg-rose-soft p-4">
+              <label htmlFor="msign" className="block text-sm font-bold">{t('marry.label')}</label>
+              <input id="msign" value={state.sign ?? ''} maxLength={60} placeholder={t('marry.ph')}
+                onChange={e => set({ sign: e.target.value })}
+                className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 font-serif text-lg italic text-rose-dark outline-none focus:border-rose" />
+              <p className="mt-2 text-sm text-muted">{t('marry.hint')}</p>
+            </div>
+          )}
         </section>
 
         <section className="card p-5">

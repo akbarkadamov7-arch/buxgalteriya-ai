@@ -2,7 +2,7 @@
 // user (kim ko'ryapti), downloads (QR yuklab olish). Oddiy brauzerda (npm run dev) ular yo'q:
 // unda sayt mahalliy rejimda ishlaydi — muzey saqlanmaydi, birga sayr bo'lmaydi.
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { Media, MuseumState } from './media'
+import { THEMES, type Media, type MuseumState } from './media'
 
 type Use = (name: string) => Promise<any>
 const claudeUse: Use | null = (() => {
@@ -46,7 +46,7 @@ export function newId() {
 type StoredItem = { assetId: string; kind: 'image' | 'video'; w: number; h: number }
 export type StoredMuseum = {
   title: string; theme: MuseumState['theme']; mascot: MuseumState['mascot']
-  mainAsset: string | null; items: StoredItem[]; createdAt: number; updatedAt: number
+  mainAsset: string | null; items: StoredItem[]; createdAt: number; updatedAt: number; sign?: string
 }
 
 const path = (owner: string, id: string) => `museums/${owner}/list/${id}`
@@ -73,7 +73,7 @@ export async function saveMuseum(s: MuseumState, onProgress?: SaveProgress): Pro
   const now = Date.now()
   const prev = s.id && s.owner === uid ? await db.doc(path(uid, id)).get().catch(() => null) : null
   const body: StoredMuseum = {
-    title: s.title.slice(0, 40), theme: s.theme, mascot: s.mascot,
+    title: s.title.slice(0, 40), theme: s.theme, mascot: s.mascot, sign: (s.sign ?? '').slice(0, 60),
     mainAsset: main?.assetId ?? null,
     items: items.filter(m => m.assetId).map(m => ({ assetId: m.assetId!, kind: m.kind, w: m.w, h: m.h })),
     createdAt: (prev?.exists && (prev.data().createdAt as number)) || now, updatedAt: now,
@@ -90,9 +90,10 @@ export function fromStored(owner: string, id: string, d: StoredMuseum): MuseumSt
       id: i.assetId, assetId: i.assetId, kind: i.kind === 'video' ? 'video' : 'image',
       url: blobUrl(i.assetId), w: Number(i.w) || 4, h: Number(i.h) || 3, name: '',
     }))
-  const theme = (['light', 'dark', 'rose'] as const).includes(d.theme) ? d.theme : 'light'
+  const theme = THEMES.includes(d.theme) ? d.theme : 'light'
   const mascot = (['penguin', 'person', 'none'] as const).includes(d.mascot) ? d.mascot : 'penguin'
-  return { title: String(d.title ?? '').slice(0, 40), theme, mascot, items, mainId: d.mainAsset ?? null, id, owner }
+  const sign = typeof d.sign === 'string' ? d.sign.slice(0, 60) : ''
+  return { title: String(d.title ?? '').slice(0, 40), theme, mascot, items, mainId: d.mainAsset ?? null, id, owner, sign }
 }
 
 export async function loadMuseum(owner: string, id: string): Promise<MuseumState | null> {

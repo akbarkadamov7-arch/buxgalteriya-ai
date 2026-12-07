@@ -2,10 +2,12 @@ import { LIMITS } from './brand'
 
 // blob: hali yuklanmagan fayl; assetId: serverga yuklangan (url = /_blob/<assetId>)
 export type Media = { id: string; kind: 'image' | 'video'; url: string; w: number; h: number; name: string; blob?: Blob; assetId?: string }
-export type Theme = 'light' | 'dark' | 'rose'
+export type Theme = 'light' | 'dark' | 'rose' | 'classic' | 'garden' | 'space' | 'marry'
+export const THEMES: Theme[] = ['light', 'dark', 'rose', 'classic', 'garden', 'space', 'marry']
 export type Mascot = 'penguin' | 'person' | 'none'
 export type MuseumState = {
   title: string; theme: Theme; mascot: Mascot; items: Media[]; mainId: string | null
+  sign?: string // Marry me sahnasidagi katta yozuv
   id?: string // saqlangan muzey ID si
   owner?: string // egasining user id si
 }

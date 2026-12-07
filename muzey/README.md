@@ -35,10 +35,15 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Til tanlash oynasi va uz/en/ru tarjimalar (`src/i18n.tsx`)
 - Bosh sahifa: hero, drag & drop tanlagich, sharhlar karuseli, "Qanday ishlaydi", sahnalar, narxlar, FAQ, footer
 - Fayllarni tayyorlash: EXIF bo‘yicha burish, 2048 px gacha kichraytirish, limitlar (`src/media.ts`)
-- Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul), asosiy rasm (★), qo‘shish/o‘chirish
+- Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul / Klassik / Bog‘ / Kosmos / Marry me), asosiy rasm (★), qo‘shish/o‘chirish
 - 3D muzey (`src/museum/scene.ts`): zallar va arkalar, nom yozilgan peshtoq, ramkalar, kechki
   sahnada iliq yorug‘lik, videolar 3 m ga yaqinlashganda o‘zi qo‘yiladi, devorlarga urilish,
-  kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash
+  kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash;
+  ekranda doimiy joystik (chap pastda) har qanday qurilmada ishlaydi. Personaj yurish
+  yo‘nalishiga buriladi: orqaga yursa yuzi kameraga qaraydi
+- Sahna bezaklari (`src/museum/decor.ts`): Klassik — marmar ustunlar; Bog‘ — daraxtlar va
+  kapalaklar; Kosmos — yulduzlar, sayyoralar; Marry me — atirgul arkasi, o‘zingiz yozgan katta
+  yozuv, royal, sharlar va oxirgi xonada yog‘adigan gulbarglar
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi
@@ -50,7 +55,7 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 
 Oddiy brauzerda (`npm run dev`) platforma yo'q: muzey faqat shu oynada turadi, birga sayr o'chiq.
 
-**Hali yo‘q:** to‘lov integratsiyalari (Payme/Click), Telegram Mini App, to‘y sahnasi,
+**Hali yo‘q:** to‘lov integratsiyalari (Payme/Click), Telegram Mini App,
 havola ochilgach muzeyni qulflash.
 
 ## 3. Brend
