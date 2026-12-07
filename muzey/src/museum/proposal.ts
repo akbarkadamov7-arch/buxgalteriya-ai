@@ -3,6 +3,7 @@ import type { Media } from '../media'
 import type { Box, Circle, Region } from './building'
 import { roundDot } from './decor'
 import { buildIstanbul } from './istanbul'
+import { crescentTexture, flagTexture, flagGeometry, wavingMaterial, mosaicTexture, kilimTexture, teaGlassGeometry, teaGeometry } from './turkish'
 import { pbr, boxUV, envTexture } from './textures'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -152,6 +153,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
     obs.push({ x: s * PX, z, r: 0.08, y0: 0, y1: 4 })
   }
   const wireM = tr(new THREE.LineBasicMaterial({ color: 0x2a2228 }))
+  const lanterns: { g: THREE.Group; ph: number }[] = []
   const bulbPts: THREE.Vector3[] = []
   const sag = (a: THREE.Vector3, b: THREE.Vector3, d: number, n: number) => {
     const pts: THREE.Vector3[] = []
@@ -441,12 +443,22 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const run = new THREE.Mesh(unit, velvet); run.scale.set(1.3, 0.004, 0.22); run.position.y = 0.744; table.add(run)
   const glassM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.05 }))
   const V = (x: number, y: number) => new THREE.Vector2(x, y)
-  const wine = tr(new THREE.LatheGeometry([V(0, 0), V(0.035, 0.003), V(0.006, 0.012), V(0.006, 0.11), V(0.045, 0.15), V(0.05, 0.25)], 16))
   const goldC = tr(new THREE.MeshStandardMaterial({ color: 0xe0b860, metalness: 1, roughness: 0.3 }))
+  const teaGlassG = tr(teaGlassGeometry()), teaG = tr(teaGeometry())
+  const teaM = tr(new THREE.MeshStandardMaterial({ color: 0xa8300c, roughness: 0.1, emissive: 0x4a1004, transparent: true, opacity: 0.9 }))
+  const saucerG = tr(new THREE.LatheGeometry([V(0, 0), V(0.05, 0), V(0.065, 0.01), V(0.068, 0.014), V(0, 0.006)], 24))
+  const saucerM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, emissive: 0x111111 }))
+  // stol ostidagi kilim
+  const kilim = new THREE.Mesh(tr(new THREE.PlaneGeometry(2.7, 2.7)), tr(new THREE.MeshStandardMaterial({ map: tr(kilimTexture()), roughness: 0.95 })))
+  kilim.rotation.x = -Math.PI / 2; kilim.position.set(0, 0.006, 0); table.add(kilim)
   const cushM = tr(new THREE.MeshStandardMaterial({ color: 0xfff1f3, roughness: 0.85 }))
   const rodG = tr(new THREE.CylinderGeometry(0.011, 0.011, 1, 8))
   for (const s of [-1, 1]) {
-    const w = new THREE.Mesh(wine, glassM); w.position.set(s * 0.22, 0.745, 0.12); table.add(w)
+    // turk choy stakani, likopchasi va choy
+    const tg = new THREE.Group(); tg.position.set(s * 0.22, 0.745, 0.14); table.add(tg)
+    const sc = new THREE.Mesh(saucerG, saucerM); tg.add(sc)
+    const tea = new THREE.Mesh(teaG, teaM); tea.position.y = 0.012; tg.add(tea)
+    const gl = new THREE.Mesh(teaGlassG, glassM); gl.position.y = 0.01; tg.add(gl)
     const chair = new THREE.Group(); chair.position.set(s * 0.95, 0, 0); chair.rotation.y = s * Math.PI / 2; table.add(chair)
     // to'y stuli (oltin, ingichka tayoqchali) va yumshoq o'rindiq
     const cush = new THREE.Mesh(RB(0.42, 0.05, 0.4), cushM); cush.position.y = 0.48; chair.add(cush)
@@ -571,6 +583,48 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const fallM = tr(new THREE.PointsMaterial({ color: 0xf25c7a, size: 0.09, transparent: true, opacity: 0, map: roundDot(), depthWrite: false }))
   scene.add(new THREE.Points(fallG, fallM))
 
+  // --- Terrasadagi turk bayroqlari ---
+  const fTime = { value: 0 }
+  const flagM = tr(wavingMaterial(tr(flagTexture()), fTime)), flagG = tr(flagGeometry())
+  for (const [fx, fz, sz, ph] of [[HX - 0.45, Z1 + 0.6, 1.5, 6.2], [-HX + 0.45, Z0 - 0.4, 1.1, 4.8]] as const) {
+    const pole = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.035, 0.045, ph, 10)), metal); pole.position.set(fx, ph / 2, fz); scene.add(pole)
+    const knob = new THREE.Mesh(tr(new THREE.SphereGeometry(0.07, 12, 8)), goldR); knob.position.set(fx, ph + 0.05, fz); scene.add(knob)
+    const f = new THREE.Mesh(flagG, flagM); f.scale.setScalar(sz); f.position.set(fx, ph - sz * 0.55, fz); scene.add(f)
+    obs.push({ x: fx, z: fz, r: 0.1, y0: 0, y1: ph })
+  }
+
+  // --- Turk mozaik fonarlari (simlarga osilgan) ---
+  const V2l = (x: number, y: number) => new THREE.Vector2(x, y)
+  const lanternG = tr(new THREE.LatheGeometry([V2l(0.02, -0.2), V2l(0.07, -0.17), V2l(0.13, -0.08), V2l(0.15, 0.02), V2l(0.12, 0.1), V2l(0.06, 0.16), V2l(0.02, 0.18)], 16))
+  const capG = tr(new THREE.ConeGeometry(0.05, 0.14, 12))
+  const brassM = tr(new THREE.MeshStandardMaterial({ color: 0xc9a24e, metalness: 1, roughness: 0.35 }))
+  const lanternMs = [0.95, 0.58, 0.1, 0.33, 0.8].map(h => tr(new THREE.MeshBasicMaterial({ map: tr(mosaicTexture(h)), side: THREE.DoubleSide })))
+  const lGlowPts: THREE.Vector3[] = [], lGlowCols: number[] = []
+  const chain: THREE.Vector3[] = []
+  POLES.forEach((z, i) => {
+    for (const lx of [-2.6, 0, 2.6]) {
+      const top = 3.85 - 0.55 * 4 * (0.5 + lx / (2 * PX)) * (0.5 - lx / (2 * PX)) - 0.02
+      const y = top - 0.55 - (lx === 0 ? 0.15 : 0)
+      const g = new THREE.Group(); g.position.set(lx, y, z)
+      const k = (i * 3 + (lx + 2.6) / 2.6) % lanternMs.length
+      const body = new THREE.Mesh(lanternG, lanternMs[k]); g.add(body)
+      const cap = new THREE.Mesh(capG, brassM); cap.position.y = 0.22; g.add(cap)
+      const tip = new THREE.Mesh(capG, brassM); tip.scale.set(0.5, 0.6, 0.5); tip.rotation.x = Math.PI; tip.position.y = -0.24; g.add(tip)
+      scene.add(g); lanterns.push({ g, ph: Math.random() * 6 })
+      chain.push(new THREE.Vector3(lx, top, z), new THREE.Vector3(lx, y + 0.28, z))
+      lGlowPts.push(new THREE.Vector3(lx, y, z)); const c = new THREE.Color().setHSL([0.95, 0.58, 0.1, 0.33, 0.8][k], 0.9, 0.6); lGlowCols.push(c.r, c.g, c.b)
+    }
+  })
+  scene.add(new THREE.LineSegments(tr(new THREE.BufferGeometry().setFromPoints(chain)), wireM))
+  const lgG = tr(new THREE.BufferGeometry().setFromPoints(lGlowPts)); lgG.setAttribute('color', new THREE.Float32BufferAttribute(lGlowCols, 3))
+  const lGlowM = tr(new THREE.PointsMaterial({ size: 1.1, map: flameTex, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }))
+  scene.add(new THREE.Points(lgG, lGlowM))
+  up.push((t, dt) => {
+    fTime.value += dt
+    for (const l of lanterns) { l.g.rotation.z = Math.sin(t * 1.1 + l.ph) * 0.05; l.g.rotation.y = t * 0.15 + l.ph }
+    lGlowM.opacity = 0.5 + Math.sin(t * 5) * 0.04
+  })
+
   // --- Yorug'lik ---
   scene.add(new THREE.HemisphereLight(0xffd6ea, 0x2a1838, 0.85))
   const sun = new THREE.DirectionalLight(0xffa77a, 0.7); sun.position.set(-10, 6, -60); scene.add(sun)
@@ -581,15 +635,10 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   for (const [x, y, z, c, i, d] of pts) { const l = new THREE.PointLight(c, i, d, 1.3); l.position.set(x, y, z); scene.add(l) }
 
   // --- Oy va uchar yulduzlar ---
-  const moonTex = tr(canvasTex(256, 256, g => {
-    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128)
-    r.addColorStop(0, 'rgba(255,248,230,1)'); r.addColorStop(0.36, 'rgba(255,240,215,1)'); r.addColorStop(0.4, 'rgba(255,220,200,.35)'); r.addColorStop(1, 'rgba(255,200,220,0)')
-    g.fillStyle = r; g.fillRect(0, 0, 256, 256)
-    g.fillStyle = 'rgba(220,200,180,.35)'
-    for (const [x, y, rr] of [[110, 110, 14], [150, 140, 10], [120, 155, 7], [140, 100, 6]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill() }
-  }))
+  // hilol oy va yulduz — bayroqdagidek
+  const moonTex = tr(crescentTexture())
   const moon = new THREE.Sprite(tr(new THREE.SpriteMaterial({ map: moonTex, fog: false, depthWrite: false, transparent: true })))
-  moon.position.set(-38, 34, -110); moon.scale.setScalar(26); scene.add(moon)
+  moon.position.set(-30, 38, -110); moon.scale.setScalar(34); scene.add(moon)
   const shootG = tr(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]))
   const shootM = tr(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false }))
   scene.add(new THREE.Line(shootG, shootM))

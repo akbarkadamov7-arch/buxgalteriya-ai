@@ -50,7 +50,8 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   yozuv, royal, sharlar va oxirgi xonada yog‘adigan gulbarglar
 - "Marry me" (`src/museum/proposal.ts`) — muzey emas, Istanbulda Bosfor ustidagi tom terrasasi
   (fon: `src/museum/istanbul.ts` — suv, masjidlar, chiroqlari rang almashadigan ko‘prik, Galata minorasi,
-  paromlar, chag‘alaylar):
+  paromlar, chag‘alaylar; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
+  hilpiraydigan turk bayroqlari, hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
   shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
   va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
   - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, yo‘lak chetidagi gullar egilib qaytadi,

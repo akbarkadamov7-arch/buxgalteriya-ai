@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { roundDot } from './decor'
 import { pbr } from './textures'
+import { flagTexture, flagGeometry, wavingMaterial } from './turkish'
 
 // Marry me foni: Istanbul, Bosfor bo'yidagi tom. Terrasa 34 m balandlikda (y=0),
 // yer/suv sathi y=-34. Old tomonda (−z) Bosfor suvi, narigi qirg'oqda tepalikdagi
@@ -23,6 +24,18 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const up: ((t: number, dt: number) => void)[] = []
   const unit = tr(new THREE.BoxGeometry(1, 1, 1))
   const dot = roundDot()
+  // --- Turk bayroqlari (shamolda hilpiraydi) ---
+  const fTime = { value: 0 }
+  const fTex = tr(flagTexture()), fGeo = tr(flagGeometry())
+  const fMat = tr(wavingMaterial(fTex, fTime)), fMatFar = tr(wavingMaterial(fTex, fTime, 0.85))
+  const poleM = tr(new THREE.MeshStandardMaterial({ color: 0xd8d8de, metalness: 0.8, roughness: 0.3, emissive: 0x333338 }))
+  const poleG = tr(new THREE.CylinderGeometry(1, 1, 1, 8))
+  const flag = (parent: THREE.Object3D, x: number, y: number, z: number, size: number, poleH: number, far = false, rotY = 0) => {
+    const p = new THREE.Mesh(poleG, poleM); p.scale.set(size * 0.03 + 0.03, poleH, size * 0.03 + 0.03); p.position.set(x, y + poleH / 2, z); parent.add(p)
+    const f = new THREE.Mesh(fGeo, far ? fMatFar : fMat); f.scale.setScalar(size); f.position.set(x, y + poleH - size * 0.55, z); f.rotation.y = rotY; parent.add(f)
+    return f
+  }
+  up.push((_t, dt) => { fTime.value += dt })
 
   // --- Suv (Bosfor) ---
   const wt = tr(pbr('water', '#2a2c5e', '#14163a', 256))
@@ -57,6 +70,12 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     n++
   }
   houses.count = roofs.count = n
+  // bir nechta uy tomida bayroq
+  for (let i = 0, k = 0; i < n && k < 9; i += 7) {
+    houses.getMatrixAt(i, m4); m4.decompose(v3, q, s3)
+    if (Math.abs(v3.x) < 22 && v3.z > -40) continue
+    flag(scene, v3.x + s3.x * 0.3, v3.y + s3.y / 2 + 2.4, v3.z, 2.2, 5, false, (Math.random() - 0.5) * 0.6); k++
+  }
   scene.add(houses, roofs)
   // terrasa turgan binoning o'zi
   const own = new THREE.Mesh(unit, houseM); own.scale.set(14.5, 34, 26.5); own.position.set(0, GY / 2 - 0.62, -12); scene.add(own)
@@ -79,6 +98,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const rail = new THREE.Mesh(tr(new THREE.TorusGeometry(5.5, 0.08, 6, 48)), leadM); rail.rotation.x = Math.PI / 2; rail.position.y = 41.2; galata.add(rail)
   const cone = new THREE.Mesh(tr(new THREE.ConeGeometry(5, 12, 32)), leadM); cone.position.y = 52; galata.add(cone)
   const finial = new THREE.Mesh(tr(new THREE.SphereGeometry(0.4, 10, 8)), tr(new THREE.MeshStandardMaterial({ color: 0xe8c068, metalness: 1, roughness: 0.3 }))); finial.position.y = 58.4; galata.add(finial)
+  flag(galata, 0, 58.6, 0, 3, 5)
   for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) {
     const a = (i + k * 0.5) / 6 * Math.PI * 2, w = new THREE.Mesh(unit, glowWin)
     w.scale.set(0.5, 1.4, 0.2); w.position.set(Math.cos(a) * 4.5, 12 + k * 9, Math.sin(a) * 4.5); w.rotation.y = -a + Math.PI / 2; galata.add(w)
@@ -120,10 +140,10 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const c = new THREE.Mesh(coneG, mDome); c.scale.set(0.6, 4, 0.6); c.position.set(x, h + 2, z); g.add(c)
     const f = new THREE.Mesh(cyl, gold); f.scale.set(0.08, 1, 0.08); f.position.set(x, h + 4.4, z); g.add(f)
   }
-  function mosque(x: number, z: number, R: number, minarets: 2 | 4 | 6, rotY = 0) {
+  function mosque(x: number, z: number, R: number, minarets: 2 | 4 | 6, rotY = 0, wall: THREE.Material = mStone) {
     const g = new THREE.Group(); g.position.set(x, hill(x, z) - 0.5, z); g.rotation.y = rotY; scene.add(g)
-    const base = new THREE.Mesh(unit, mStone); base.scale.set(R * 3.2, R * 1.1, R * 3.2); base.position.y = R * 0.55; g.add(base)
-    const drum = new THREE.Mesh(cyl, mStone); drum.scale.set(R * 1.05, R * 0.5, R * 1.05); drum.position.y = R * 1.35; g.add(drum)
+    const base = new THREE.Mesh(unit, wall); base.scale.set(R * 3.2, R * 1.1, R * 3.2); base.position.y = R * 0.55; g.add(base)
+    const drum = new THREE.Mesh(cyl, wall); drum.scale.set(R * 1.05, R * 0.5, R * 1.05); drum.position.y = R * 1.35; g.add(drum)
     // baraban derazalari
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2, w = new THREE.Mesh(unit, glowWin)
@@ -139,7 +159,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
       const sm = new THREE.Mesh(domeG, mDome); sm.scale.setScalar(R * 0.35); sm.position.set(cx, R * 1.1, cz); g.add(sm)
     }
     // hovli (oldi tomonda) va kichik gumbazlar qatori
-    const court = new THREE.Mesh(unit, mStone); court.scale.set(R * 3, R * 0.6, R * 2.4); court.position.set(0, R * 0.3, R * 2.7); g.add(court)
+    const court = new THREE.Mesh(unit, wall); court.scale.set(R * 3, R * 0.6, R * 2.4); court.position.set(0, R * 0.3, R * 2.7); g.add(court)
     for (let i = -2; i <= 2; i++) { const sm = new THREE.Mesh(domeG, mDome); sm.scale.setScalar(R * 0.25); sm.position.set(i * R * 0.6, R * 0.6, R * 3.8); g.add(sm) }
     const mh = R * 4.2
     const corners = minarets === 2 ? [[-1.6, 1.6], [1.6, 1.6]] : minarets === 4 ? [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]] : [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6], [-1.6, 3.9], [1.6, 3.9]]
@@ -149,9 +169,34 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   // tepalik bo'ylab bir nechta masjid: biri olti minorali, kattasi
   mosque(-58, -118, 5.2, 6, 0.15)
   mosque(-8, -124, 6.2, 4, -0.05)
-  mosque(42, -116, 4.6, 4, 0.1)
+  // Ayasofya: pushti-qizg'ish devorlar, tayanch ustunlar (kontrforslar)
+  const pink = tr(new THREE.MeshStandardMaterial({ color: 0xe0927a, roughness: 0.85, emissive: 0xa0503a, emissiveIntensity: 0.6 }))
+  mosque(42, -116, 5, 4, 0.1, pink)
+  { const g = new THREE.Group(); g.position.set(42, hill(42, -116) - 0.5, -116); g.rotation.y = 0.1; scene.add(g)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const b = new THREE.Mesh(unit, pink); b.scale.set(2.2, 7, 2.2); b.position.set(sx * 5.6, 3.5, sz * 3.4); g.add(b) } }
   mosque(88, -122, 3.6, 2, -0.2)
   mosque(-104, -114, 3.4, 2, 0.3)
+
+  // tepalikdagi ulkan bayroq (Chamlija kabi, projektor bilan yoritilgan)
+  { const fx = -30, fz = -146, fy = hill(fx, fz)
+    const big = flag(scene, fx, fy, fz, 16, 46, false, 0.15); big.position.x -= 0
+  }
+
+  // --- Qiz minorasi (Kız Kulesi): suv o'rtasidagi orolchada ---
+  { const g = new THREE.Group(); g.position.set(-20, GY, -80); g.scale.setScalar(1.5); scene.add(g)
+    const rock = new THREE.Mesh(tr(new THREE.CylinderGeometry(9, 11, 2, 18)), tr(new THREE.MeshStandardMaterial({ color: 0x3a3238, roughness: 1 }))); rock.position.y = 0.5; g.add(rock)
+    const kStone = tr(new THREE.MeshStandardMaterial({ color: 0xf2e4cc, roughness: 0.8, emissive: 0xc09060, emissiveIntensity: 0.6 }))
+    const plat = new THREE.Mesh(unit, kStone); plat.scale.set(12, 2.5, 8); plat.position.y = 2.6; g.add(plat)
+    const house = new THREE.Mesh(unit, kStone); house.scale.set(7, 4, 5); house.position.set(-2, 5.5, 0); g.add(house)
+    const hr = new THREE.Mesh(roofG, leadM); hr.scale.set(7.6, 2, 5.6); hr.position.set(-2, 8.5, 0); g.add(hr)
+    const tw = new THREE.Mesh(unit, kStone); tw.scale.set(3.4, 11, 3.4); tw.position.set(3, 9, 0); g.add(tw)
+    const oct = new THREE.Mesh(tr(new THREE.CylinderGeometry(1.6, 1.6, 3, 8)), kStone); oct.position.set(3, 16, 0); g.add(oct)
+    const tc = new THREE.Mesh(tr(new THREE.ConeGeometry(1.8, 5, 8)), leadM); tc.position.set(3, 20, 0); g.add(tc)
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, w = new THREE.Mesh(unit, glowWin); w.scale.set(0.5, 1.4, 0.1); w.position.set(3 + Math.cos(a) * 1.62, 16, Math.sin(a) * 1.62); w.rotation.y = -a + Math.PI / 2; g.add(w) }
+    for (const [wx, wy] of [[-4, 5.5], [-2, 5.5], [0, 5.5], [3, 7], [3, 11]]) { const w = new THREE.Mesh(unit, glowWin); w.scale.set(0.7, 1.2, 0.1); w.position.set(wx, wy, wx > 2 ? 1.75 : 2.55); g.add(w) }
+    flag(g, 3, 22.4, 0, 2, 3)
+    reflect.push({ x: -20, w: 12 })
+    const kl = new THREE.PointLight(0xffc880, 60, 40, 1.6); kl.position.set(0, 10, 8); g.add(kl) }
 
   // --- Osma ko'prik (chapda, uzoqda): rang almashadigan chiroqlar ---
   const bridge = new THREE.Group(); scene.add(bridge)
@@ -165,6 +210,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const T1 = A.clone().addScaledVector(dir, L * 0.2), T2 = A.clone().addScaledVector(dir, L * 0.8), TH = 34
   for (const T of [T1, T2]) for (const s of [-1, 1]) {
     const p = new THREE.Mesh(unit, bM); p.scale.set(1.4, TH, 1.4); p.position.copy(T).addScaledVector(side, s * 1.8).setY(GY + TH / 2); bridge.add(p)
+    if (s > 0) flag(bridge, T.x, GY + TH, T.z, 3.2, 4)
     const cb = new THREE.Mesh(unit, bM); cb.scale.set(4.2, 1.2, 1.4); cb.position.copy(T).setY(GY + TH - 2); cb.lookAt(T.clone().addScaledVector(side, 5).setY(GY + TH - 2)); bridge.add(cb)
   }
   // kabel nuqtalari: anker → minora → o'rtada pastga → minora → anker
@@ -227,6 +273,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const wnd = new THREE.Mesh(unit, ferryWin); wnd.scale.set(10.6, 0.7, 3.7); wnd.position.y = 3; g.add(wnd)
     const fun = new THREE.Mesh(cyl, tr(new THREE.MeshStandardMaterial({ color: 0xc23a2a }))); fun.scale.set(0.6, 1.6, 0.6); fun.position.set(0, 4.5, 0); g.add(fun)
     const wake = new THREE.Mesh(streakG, streakM); wake.scale.set(3, 1, 10); wake.rotation.y = Math.PI / 2; wake.position.set(v > 0 ? -12 : 12, -0.0, 0); g.add(wake)
+    flag(g, v > 0 ? -7.5 : 7.5, 2, 0, 1.3, 3, false, v > 0 ? Math.PI : 0)
     g.position.set((Math.random() - 0.5) * 200, GY, z); scene.add(g); ferries.push({ g, v })
   }
   up.push((_t, dt) => { for (const f of ferries) { f.g.position.x += f.v * dt; if (f.g.position.x > 140) f.g.position.x = -140; if (f.g.position.x < -140) f.g.position.x = 140 } })
