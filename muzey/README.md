@@ -41,8 +41,17 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
-**Hali yo‘q (backend kerak):** foydalanuvchi akkauntlari, rasmlarni serverga yuklash, haqiqiy
-havolalar, to‘lov integratsiyalari (Payme/Click), Telegram Mini App, "Birga sayr", to‘y sahnasi.
+- Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi
+- Saqlash va ulashish (`src/platform.ts`): Claude artifact hostida muzeylar `db` da
+  (`museums/<egasi>/list/<id>`), rasm/videolar `assets` da saqlanadi. Havola: `#m-<egasi hex>-<id>`.
+  Bosh sahifada "Muzeylarim" ro'yxati (ochish, o'chirish)
+- Birga sayr (`src/components/Museum.tsx`): har muzeyning o'z `room` xonasi; mehmonlar bir-birining
+  personajini va ismini ko'radi, chat yozadi, xabar personaj tepasida ham chiqadi. Xabarlar saqlanmaydi
+
+Oddiy brauzerda (`npm run dev`) platforma yo'q: muzey faqat shu oynada turadi, birga sayr o'chiq.
+
+**Hali yo‘q:** to‘lov integratsiyalari (Payme/Click), Telegram Mini App, to‘y sahnasi,
+havola ochilgach muzeyni qulflash.
 
 ## 3. Brend
 

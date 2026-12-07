@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { BRAND, LIMITS, PRICING, REVIEWS } from '../brand'
 import { fmtNum, useI18n, type Key } from '../i18n'
-import { LangSwitch, Logo } from './ui'
+import type { MineEntry } from '../platform'
+import { Confirm, LangSwitch, Logo } from './ui'
 
 export function Header() {
   const { t } = useI18n()
@@ -67,7 +68,41 @@ function Reviews() {
   )
 }
 
-export function Home({ busy, notice, onFiles }: { busy: boolean; notice: string | null; onFiles: (f: File[]) => void }) {
+function Mine({ list, onOpen, onDelete }: { list: MineEntry[]; onOpen: (id: string) => void; onDelete: (id: string) => void }) {
+  const { t } = useI18n()
+  const [del, setDel] = useState<string | null>(null)
+  return (
+    <section className="pb-16">
+      <h2 className="mb-5 font-serif text-3xl font-semibold">{t('mine.title')}</h2>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {list.map(m => (
+          <div key={m.id} className="card overflow-hidden">
+            <button className="block aspect-[4/3] w-full bg-paper" onClick={() => onOpen(m.id)} aria-label={t('mine.open')}>
+              {m.cover && <img src={m.cover} alt="" className="h-full w-full object-cover" loading="lazy" />}
+            </button>
+            <div className="p-3">
+              <p className="truncate font-bold">{m.title || t('editor.default_name')}</p>
+              <p className="text-xs text-muted">{t('mine.files', { count: m.count })}</p>
+              <div className="mt-2 flex gap-2">
+                <button className="btn-rose flex-1 !px-3 !py-1.5 text-sm" onClick={() => onOpen(m.id)}>{t('mine.open')}</button>
+                <button className="btn-ghost !px-3 !py-1.5 text-sm" onClick={() => setDel(m.id)} aria-label={t('mine.delete')}>🗑</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      {del && <Confirm title={t('mine.delete_title')} text={t('mine.delete_text')} yes={t('mine.delete')}
+        onYes={() => { onDelete(del); setDel(null) }} onNo={() => setDel(null)} />}
+    </section>
+  )
+}
+
+type HomeProps = {
+  busy: boolean; notice: string | null; onFiles: (f: File[]) => void
+  mine: MineEntry[] | null; onOpen: (id: string) => void; onDelete: (id: string) => void
+}
+
+export function Home({ busy, notice, onFiles, mine, onOpen, onDelete }: HomeProps) {
   const { t, lang } = useI18n()
   const steps: Key[] = ['steps.pick', 'steps.walk', 'steps.send']
   const fmt = (n: number) => fmtNum(n, lang) + (lang === 'en' ? ' UZS' : lang === 'ru' ? ' сум' : ' so‘m')
@@ -103,6 +138,8 @@ export function Home({ busy, notice, onFiles }: { busy: boolean; notice: string 
             )}
           </div>
         </section>
+
+        {mine && mine.length > 0 && <Mine list={mine} onOpen={onOpen} onDelete={onDelete} />}
 
         {/* Sharhlar */}
         <section className="pb-20">

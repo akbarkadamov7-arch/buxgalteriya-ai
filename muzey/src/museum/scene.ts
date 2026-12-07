@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import type { Media, Theme } from '../media'
+import type { Mascot, Media, Theme } from '../media'
+import { makeAvatar, textSprite, type Avatar } from './avatars'
 
 // Galereya o'lchamlari (metr)
 const W = 6 // koridor kengligi
@@ -76,11 +77,23 @@ function signTexture(text: string, fg: string, bg: string) {
 type Slot = { item: Media; pos: THREE.Vector3; rotY: number; maxW: number; maxH: number }
 type VideoSlot = { video: HTMLVideoElement; pos: THREE.Vector3 }
 
-export type MuseumHandle = { reset: () => void; dispose: () => void }
+export type PeerView = { key: string; name: string; mascot: Mascot; color: string; x: number; z: number; yaw: number }
+export type MoveState = { x: number; z: number; yaw: number }
+export type MuseumHandle = {
+  reset: () => void
+  dispose: () => void
+  setPeers: (peers: PeerView[]) => void
+  bubble: (key: string, text: string) => void // key 'me' — o'zimning personajim
+  goTo: (x: number, z: number) => void
+  resend: () => void // joriy joyni qayta yuborish (xonaga ulangandan keyin)
+}
 
 export function createMuseum(
   host: HTMLElement,
-  opts: { items: Media[]; mainId: string | null; title: string; theme: Theme; onReady?: () => void },
+  opts: {
+    items: Media[]; mainId: string | null; title: string; theme: Theme; onReady?: () => void
+    mascot: Mascot; color: string; name?: string; onMove?: (s: MoveState) => void
+  },
 ): MuseumHandle {
   const pal = PALETTE[opts.theme]
   const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -99,10 +112,10 @@ export function createMuseum(
   // --- Joylashtirish ---
   const mainItem = opts.items.find(i => i.id === opts.mainId && i.kind === 'image') ?? opts.items.find(i => i.kind === 'image') ?? null
   const rest = opts.items.filter(i => i !== mainItem)
-  const ENTRY = 4.5 // kirish zali (nom yozilgan arka shu yerda)
+  const ENTRY = 6 // kirish zali (nom yozilgan arka shu yerda)
   const halls = Math.max(1, Math.ceil(rest.length / PER_HALL))
   const slots: Slot[] = []
-  const partitions: number[] = [-3] // birinchi arka
+  const partitions: number[] = [-4.5] // birinchi arka
   let z = -ENTRY
   rest.forEach((item, i) => {
     const inHall = i % PER_HALL
@@ -228,8 +241,26 @@ export function createMuseum(
 
   // --- Boshqaruv ---
   let yaw = 0, pitch = 0
-  const pos = new THREE.Vector3(0, EYE, -0.5)
+  const START_Z = -1.6
+  // mehmonlar bir-birining ustiga tushmasin: kirishda biroz tasodifiy joy
+  const START_X = opts.onMove ? (Math.random() - 0.5) * 2.4 : 0
+  const pos = new THREE.Vector3(START_X, EYE, START_Z)
   const keys = new Set<string>()
+  // Uchinchi shaxs: personaj tanlangan bo'lsa, kamera uning orqasidan kuzatadi
+  const third = opts.mascot !== 'none'
+  if (third) pitch = -0.12
+  const me: Avatar | null = third ? makeAvatar(opts.mascot, opts.color) : null
+  if (me) scene.add(me.group)
+
+  // Boshqa mehmonlar
+  type Remote = { av: Avatar; label: ReturnType<typeof textSprite>; mascot: Mascot; color: string; name: string; x: number; z: number; yaw: number; tx: number; tz: number; tyaw: number; speed: number }
+  const remotes = new Map<string, Remote>()
+  const bubbles = new Map<string, { sp: ReturnType<typeof textSprite>; until: number }>()
+  function dropRemote(k: string) {
+    const r = remotes.get(k); if (!r) return
+    scene.remove(r.av.group); r.av.dispose(); r.label.dispose(); remotes.delete(k)
+    const b = bubbles.get(k); if (b) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
+  }
   const joy = { id: -1, sx: 0, sy: 0, x: 0, y: 0 }
   const look = { id: -1, x: 0, y: 0 }
   const el = renderer.domElement
@@ -294,6 +325,7 @@ export function createMuseum(
   }
 
   const clock = new THREE.Clock()
+  let lastSent = 0, sent: MoveState = { x: NaN, z: NaN, yaw: NaN }
   let raf = 0
   const fwd = new THREE.Vector3(), right = new THREE.Vector3(), next = new THREE.Vector3()
   function tick() {
@@ -311,10 +343,47 @@ export function createMuseum(
     const speed = 2.6
     next.copy(pos).addScaledVector(fwd, -my * speed * dt).addScaledVector(right, mx * speed * dt)
     collide(pos, next); pos.copy(next)
-    const bob = (Math.abs(mx) + Math.abs(my) > 0.1) ? Math.sin(clock.elapsedTime * 9) * 0.025 : 0
-    camera.position.set(pos.x, EYE + bob, pos.z)
+    const moving = Math.abs(mx) + Math.abs(my) > 0.1
+    const t = clock.elapsedTime
+    if (me) {
+      me.group.position.set(pos.x, 0, pos.z)
+      me.group.rotation.y = yaw + Math.PI
+      me.animate(t, moving ? speed : 0)
+      // kamera orqada va biroz yuqorida; devor ichiga kirmasin
+      const d = 2.1
+      let cx = pos.x - fwd.x * d, cz = pos.z - fwd.z * d
+      cx = Math.max(-W / 2 + 0.15, Math.min(W / 2 - 0.15, cx))
+      cz = Math.max(END + 0.2, Math.min(-0.15, cz))
+      camera.position.set(cx, 1.95, cz)
+    } else {
+      const bob = moving ? Math.sin(t * 9) * 0.025 : 0
+      camera.position.set(pos.x, EYE + bob, pos.z)
+    }
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
-    if (import.meta.env.DEV || (window as any).__museumDebug) (window as any).__museumPos = { x: pos.x, z: pos.z, yaw, END, partitions }
+
+    // boshqa mehmonlarni silliq siljitish
+    for (const r of remotes.values()) {
+      const px = r.x, pz = r.z
+      const k = 1 - Math.exp(-dt * 8)
+      r.x += (r.tx - r.x) * k; r.z += (r.tz - r.z) * k
+      let dy = r.tyaw - r.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.yaw += dy * k
+      r.speed = Math.hypot(r.x - px, r.z - pz) / Math.max(dt, 1e-3)
+      r.av.group.position.set(r.x, 0, r.z); r.av.group.rotation.y = r.yaw + Math.PI
+      // kameraga juda yaqin turgan mehmon ko'rinishni to'smasin
+      r.av.group.visible = Math.hypot(r.x - camera.position.x, r.z - camera.position.z) > 0.9
+      r.av.animate(t, r.speed > 0.3 ? r.speed : 0)
+    }
+    const now = performance.now()
+    for (const [k, b] of bubbles) {
+      if (now > b.until) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
+    }
+
+    // o'z holatimni yuborish (~10 marta/s, faqat o'zgarsa)
+    if (opts.onMove && now - lastSent > 100) {
+      const st = { x: +pos.x.toFixed(2), z: +pos.z.toFixed(2), yaw: +yaw.toFixed(2) }
+      if (st.x !== sent.x || st.z !== sent.z || st.yaw !== sent.yaw) { opts.onMove(st); sent = st; lastSent = now }
+    }
+    if (import.meta.env.DEV || (window as any).__museumDebug) (window as any).__museumPos = { x: pos.x, z: pos.z, yaw, END, partitions, cam: camera.position.toArray(), remotes: [...remotes.values()].map(r => [r.name, r.x, r.z, r.tx, r.tz]) }
 
     // Videolar 3 metrgacha yaqinlashganda o'zi qo'yiladi
     for (const v of videos) {
@@ -327,12 +396,50 @@ export function createMuseum(
   tick()
 
   return {
-    reset() { pos.set(0, EYE, -0.5); yaw = 0; pitch = 0 },
+    setPeers(list) {
+      const seen = new Set<string>()
+      for (const p of list) {
+        seen.add(p.key)
+        let r = remotes.get(p.key)
+        if (r && (r.mascot !== p.mascot || r.color !== p.color || r.name !== p.name)) { dropRemote(p.key); r = undefined }
+        if (!r) {
+          const av = makeAvatar(p.mascot, p.color)
+          const label = textSprite(p.name || '…', { color: p.color })
+          label.sprite.position.y = av.height + 0.15
+          av.group.add(label.sprite); scene.add(av.group)
+          r = { av, label, mascot: p.mascot, color: p.color, name: p.name, x: p.x, z: p.z, yaw: p.yaw, tx: p.x, tz: p.z, tyaw: p.yaw, speed: 0 }
+          remotes.set(p.key, r)
+        }
+        r.tx = p.x; r.tz = p.z; r.tyaw = p.yaw
+      }
+      for (const k of [...remotes.keys()]) if (!seen.has(k)) dropRemote(k)
+    },
+    bubble(key, text) {
+      const host = key === 'me' ? me : remotes.get(key)?.av
+      if (!host) return
+      const old = bubbles.get(key); if (old) { old.sp.sprite.removeFromParent(); old.sp.dispose() }
+      const sp = textSprite(text.slice(0, 140), { bubble: true })
+      const lift = key === 'me' ? 0.15 : 0.15 + (remotes.get(key)?.label.height ?? 0) + 0.05
+      sp.sprite.position.y = host.height + lift + sp.height / 2
+      host.group.add(sp.sprite)
+      bubbles.set(key, { sp, until: performance.now() + 7000 })
+    },
+    resend() { sent = { x: NaN, z: NaN, yaw: NaN } },
+    goTo(x, z) {
+      const to = new THREE.Vector3(x, EYE, z + 1.2)
+      to.x = Math.max(-W / 2 + R, Math.min(W / 2 - R, to.x))
+      to.z = Math.max(END + R + 0.6, Math.min(-R, to.z))
+      pos.copy(to); yaw = 0
+    },
+    reset() { pos.set(START_X, EYE, START_Z); yaw = 0; pitch = third ? -0.12 : 0 },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect()
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
       videos.forEach(v => { v.video.pause(); v.video.removeAttribute('src'); v.video.load() })
       disposables.forEach(d => d.dispose())
+      for (const k of [...remotes.keys()]) dropRemote(k)
+      for (const b of bubbles.values()) b.sp.dispose()
+      me?.dispose()
       renderer.dispose(); el.remove()
     },
   }

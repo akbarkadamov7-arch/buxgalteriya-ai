@@ -1,8 +1,14 @@
 import { LIMITS } from './brand'
 
-export type Media = { id: string; kind: 'image' | 'video'; url: string; w: number; h: number; name: string }
+// blob: hali yuklanmagan fayl; assetId: serverga yuklangan (url = /_blob/<assetId>)
+export type Media = { id: string; kind: 'image' | 'video'; url: string; w: number; h: number; name: string; blob?: Blob; assetId?: string }
 export type Theme = 'light' | 'dark' | 'rose'
-export type MuseumState = { title: string; theme: Theme; items: Media[]; mainId: string | null }
+export type Mascot = 'penguin' | 'person' | 'none'
+export type MuseumState = {
+  title: string; theme: Theme; mascot: Mascot; items: Media[]; mainId: string | null
+  id?: string // saqlangan muzey ID si
+  owner?: string // egasining user id si
+}
 
 const MAX_SIDE = 2048
 
@@ -16,7 +22,7 @@ async function prepImage(file: File): Promise<Media | null> {
     c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
     bmp.close()
     const blob: Blob = await new Promise((r, j) => c.toBlob(b => (b ? r(b) : j()), 'image/jpeg', 0.88))
-    return { id: crypto.randomUUID(), kind: 'image', url: URL.createObjectURL(blob), w, h, name: file.name }
+    return { id: crypto.randomUUID(), kind: 'image', url: URL.createObjectURL(blob), w, h, name: file.name, blob }
   } catch {
     return null
   }
@@ -27,7 +33,7 @@ function prepVideo(file: File): Promise<Media | null> {
     const url = URL.createObjectURL(file)
     const v = document.createElement('video')
     v.preload = 'metadata'; v.muted = true; v.src = url
-    v.onloadedmetadata = () => res({ id: crypto.randomUUID(), kind: 'video', url, w: v.videoWidth || 16, h: v.videoHeight || 9, name: file.name })
+    v.onloadedmetadata = () => res({ id: crypto.randomUUID(), kind: 'video', url, w: v.videoWidth || 16, h: v.videoHeight || 9, name: file.name, blob: file })
     v.onerror = () => { URL.revokeObjectURL(url); res(null) }
   })
 }
@@ -57,5 +63,5 @@ export async function prepareFiles(files: File[], existing: Media[]): Promise<Pr
 }
 
 export function revokeAll(items: Media[]) {
-  items.forEach(m => URL.revokeObjectURL(m.url))
+  items.forEach(m => m.url.startsWith('blob:') && URL.revokeObjectURL(m.url))
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useI18n, type Key } from '../i18n'
-import type { Media, MuseumState, Theme } from '../media'
+import type { Mascot, Media, MuseumState, Theme } from '../media'
 import { Confirm, LangSwitch, Logo } from './ui'
 
 const THEMES: { id: Theme; bg: string }[] = [
@@ -9,9 +9,31 @@ const THEMES: { id: Theme; bg: string }[] = [
   { id: 'rose', bg: 'linear-gradient(#ffe9ec,#f2b9c3)' },
 ]
 
+export const MASCOTS: { id: Mascot; icon: string }[] = [
+  { id: 'penguin', icon: '🐧' },
+  { id: 'person', icon: '🧍' },
+  { id: 'none', icon: '✨' },
+]
+
+export function MascotPicker({ value, onChange }: { value: Mascot; onChange: (m: Mascot) => void }) {
+  const { t } = useI18n()
+  return (
+    <div className="grid grid-cols-3 gap-3">
+      {MASCOTS.map(m => (
+        <button key={m.id} type="button" onClick={() => onChange(m.id)} aria-pressed={value === m.id}
+          className={`flex flex-col items-center gap-1 rounded-2xl bg-cream px-2 py-4 transition ${value === m.id ? 'ring-2 ring-rose' : 'ring-1 ring-line hover:ring-ink/20'}`}>
+          <span className="text-4xl leading-none">{m.icon}</span>
+          <span className="text-sm font-semibold">{t(`mascot.${m.id}` as Key)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 type Props = {
   state: MuseumState
   busy: boolean
+  saving: string | null
   notice: string | null
   onChange: (s: MuseumState) => void
   onAdd: (f: File[]) => void
@@ -20,7 +42,7 @@ type Props = {
   onReset: () => void
 }
 
-export function Editor({ state, busy, notice, onChange, onAdd, onRemove, onEnter, onReset }: Props) {
+export function Editor({ state, busy, saving, notice, onChange, onAdd, onRemove, onEnter, onReset }: Props) {
   const { t } = useI18n()
   const input = useRef<HTMLInputElement>(null)
   const [confirm, setConfirm] = useState(false)
@@ -58,6 +80,12 @@ export function Editor({ state, busy, notice, onChange, onAdd, onRemove, onEnter
         </section>
 
         <section className="card p-5">
+          <h2 className="text-sm font-bold">{t('mascot.title')}</h2>
+          <p className="mb-3 mt-1 text-sm text-muted">{t('mascot.hint')}</p>
+          <MascotPicker value={state.mascot} onChange={mascot => set({ mascot })} />
+        </section>
+
+        <section className="card p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold">{t('editor.images')} · {state.items.length}</h2>
             <button className="btn-ghost !py-1.5 text-sm" disabled={busy} onClick={() => input.current?.click()}>
@@ -75,7 +103,7 @@ export function Editor({ state, busy, notice, onChange, onAdd, onRemove, onEnter
       </main>
 
       <div className="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-paper via-paper to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
-        <button className="btn-rose w-full max-w-md py-4 text-lg" disabled={!state.items.length} onClick={onEnter}>{t('editor.enter')}</button>
+        <button className="btn-rose w-full max-w-md py-4 text-lg" disabled={!state.items.length || !!saving} onClick={onEnter}>{saving ?? t('editor.enter')}</button>
       </div>
 
       {confirm && <Confirm title={t('start_over.title')} text={t('start_over.text')} yes={t('start_over.yes')}

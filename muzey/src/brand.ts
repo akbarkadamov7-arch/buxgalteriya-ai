@@ -36,3 +36,6 @@ export const REVIEWS: { name: string; text: string; rating: number; sample?: boo
   { name: 'Mijoz ismi', text: 'QR kodni gul ichiga solib berdim, juda chiroyli chiqdi.', rating: 5, sample: true },
   { name: 'Mijoz ismi', text: 'Ichida yurish juda qiziq ekan, bolalarga ham yoqdi.', rating: 5, sample: true },
 ]
+
+// Artifact manzili: ulashiladigan havola shu manzil + #m-... bo'ladi.
+export const SHARE_BASE = 'https://claude.ai/artifact/Gnxdk5JqGUyTQhNFCL33mD'

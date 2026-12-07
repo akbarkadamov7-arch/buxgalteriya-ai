@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import { useEffect, useRef, useState } from 'react'
-import { BRAND } from '../brand'
+import { SHARE_BASE } from '../brand'
+import { saveFile } from '../platform'
 import { useI18n } from '../i18n'
 import { Modal } from './ui'
 
@@ -37,12 +38,12 @@ async function drawHeartQr(canvas: HTMLCanvasElement, url: string) {
   g.fillText('♥', S / 2, y0 + box / 2 + m * 0.05)
 }
 
-export function Share({ title, onClose }: { title: string; onClose: () => void }) {
+export function Share({ title, hash, onClose }: { title: string; hash: string | null; onClose: () => void }) {
   const { t } = useI18n()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [copied, setCopied] = useState(false)
-  // Demo havola: haqiqiy loyihada server muzey ID sini qaytaradi.
-  const [url] = useState(() => `https://${BRAND.domain}/m/${Math.random().toString(36).slice(2, 10)}`)
+  const url = hash ? `${SHARE_BASE}#${hash}` : SHARE_BASE
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => { drawHeartQr(canvas.current!, url) }, [url])
 
@@ -51,8 +52,13 @@ export function Share({ title, onClose }: { title: string; onClose: () => void }
     setCopied(true); setTimeout(() => setCopied(false), 1800)
   }
   const download = () => {
-    const a = document.createElement('a')
-    a.href = canvas.current!.toDataURL('image/png'); a.download = `${title || 'muzey'}-qr.png`; a.click()
+    canvas.current!.toBlob(async b => {
+      if (!b) return
+      const safe = (title || 'muzey').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 40) || 'muzey'
+      if (await saveFile(`${safe}-qr.png`, b)) { setSaved(true); setTimeout(() => setSaved(false), 2000); return }
+      const a = document.createElement('a') // oddiy brauzerda
+      a.href = URL.createObjectURL(b); a.download = `${safe}-qr.png`; a.click()
+    }, 'image/png')
   }
   const share = () => navigator.share?.({ title, text: t('share.msg'), url }).catch(() => {})
 
@@ -66,11 +72,11 @@ export function Share({ title, onClose }: { title: string; onClose: () => void }
         <button className="btn-rose !px-4 !py-2 text-sm" onClick={copy}>{copied ? t('share.copied') : t('share.copy')}</button>
       </div>
       <div className="mt-3 flex gap-2">
-        <button className="btn-ghost flex-1 text-sm" onClick={download}>⬇ {t('share.qr_download')}</button>
+        <button className="btn-ghost flex-1 text-sm" onClick={download}>⬇ {saved ? t('share.saved') : t('share.qr_download')}</button>
         {'share' in navigator && <button className="btn-ghost flex-1 text-sm" onClick={share}>↗ {t('museum.share')}</button>}
       </div>
       <p className="mt-4 text-center text-sm text-muted">{t('share.qr_hint')}</p>
-      <p className="mt-3 rounded-xl bg-paper px-3 py-2 text-xs text-muted">{t('share.demo')}</p>
+      <p className="mt-3 rounded-xl bg-paper px-3 py-2 text-xs text-muted">{hash ? t('share.copy_hint') : t('share.demo')}</p>
       <button className="mt-4 w-full text-sm font-semibold text-muted" onClick={onClose}>{t('close')}</button>
     </Modal>
   )
