@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Media } from '../media'
 import type { Box, Circle, Region } from './building'
 import { roundDot } from './decor'
+import { buildIstanbul } from './istanbul'
 import { pbr, boxUV, envTexture } from './textures'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -90,7 +91,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
 
   // --- Osmon: quyosh botayotgan payt, yulduzlar, pastda shahar chiroqlari ---
   scene.background = new THREE.Color(0x1a1236)
-  scene.fog = new THREE.Fog(0x4a2a5e, 45, 170)
+  scene.fog = new THREE.Fog(0x4a2a5e, 80, 280)
   const skyTex = tr(canvasTex(16, 512, g => {
     const gr = g.createLinearGradient(0, 0, 0, 512)
     ;[[0, '#0f0b2e'], [0.28, '#2c1d5c'], [0.4, '#6b3378'], [0.47, '#d9667a'], [0.5, '#ffb070'], [0.515, '#5a2f56'], [0.6, '#1d1430'], [1, '#0c0918']]
@@ -109,36 +110,11 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const stars = new THREE.Points(starG, tr(new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, map: roundDot(), transparent: true, depthWrite: false, fog: false })))
   scene.add(stars)
 
-  // shahar: qorong'i binolar va ularning derazalari
-  const winTex = tr(canvasTex(64, 128, g => {
-    g.fillStyle = '#140f22'; g.fillRect(0, 0, 64, 128)
-    for (let y = 4; y < 128; y += 8) for (let x = 4; x < 64; x += 8) if (Math.random() < 0.38) {
-      g.fillStyle = ['#ffd58a', '#ffe9c4', '#ffb46b', '#cfe3ff'][Math.floor(Math.random() * 4)]; g.fillRect(x, y, 4, 5)
-    }
-  }))
-  winTex.wrapS = winTex.wrapT = THREE.RepeatWrapping
-  const bMat = tr(new THREE.MeshBasicMaterial({ map: winTex }))
+  // Istanbul: Bosfor, masjidlar, ko'prik, Galata minorasi
   const unit = tr(new THREE.BoxGeometry(1, 1, 1))
-  const city = new THREE.InstancedMesh(unit, bMat, 110)
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3()
-  for (let i = 0; i < 110; i++) {
-    const a = Math.random() * Math.PI * 2, r = 32 + Math.random() * 90
-    const w = 5 + Math.random() * 9, h = 18 + Math.random() * 30
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * Math.PI)
-    m4.compose(v3.set(Math.cos(a) * r, -34 + h / 2, Math.sin(a) * r - 12), q, s3.set(w, h, w))
-    city.setMatrixAt(i, m4)
-  }
-  scene.add(city)
-  const cityN = 1400, cp = new Float32Array(cityN * 3), cc = new Float32Array(cityN * 3)
-  const cityCols = [0xffd58a, 0xffb46b, 0xfff1d6, 0xff8fb0].map(c => new THREE.Color(c))
-  for (let i = 0; i < cityN; i++) {
-    const a = Math.random() * Math.PI * 2, r = 28 + Math.random() * 130
-    cp.set([Math.cos(a) * r, -33.5 + Math.random() * 1.5, Math.sin(a) * r - 12], i * 3)
-    const c = cityCols[i % 4]; cc.set([c.r, c.g, c.b], i * 3)
-  }
-  const cityG = tr(new THREE.BufferGeometry())
-  cityG.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cityG.setAttribute('color', new THREE.BufferAttribute(cc, 3))
-  scene.add(new THREE.Points(cityG, tr(new THREE.PointsMaterial({ size: 0.7, vertexColors: true, map: roundDot(), transparent: true, depthWrite: false }))))
+  const ist = buildIstanbul(scene, tr)
+  up.push((t, dt) => ist.update(t, dt))
 
   // --- Terrasa: taxta pol, shisha panjara ---
   const dk = tr(pbr('deck', '#c08a60', '#8a5434'))

@@ -32,7 +32,7 @@ to‘y 97 000 / 347 000; chet el kartasi $5–29 / yil.
 
 React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 
-- Til tanlash oynasi va uz/en/ru tarjimalar (`src/i18n.tsx`)
+- Til tanlash oynasi va uz/en/ru/tr tarjimalar (`src/i18n.tsx`)
 - Bosh sahifa: hero, drag & drop tanlagich, sharhlar karuseli, "Qanday ishlaydi", sahnalar, narxlar, FAQ, footer
 - Fayllarni tayyorlash: EXIF bo‘yicha burish, 2048 px gacha kichraytirish, limitlar (`src/media.ts`)
 - Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul / Klassik / Bog‘ / Kosmos / Marry me), asosiy rasm (★), qo‘shish/o‘chirish
@@ -48,7 +48,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Sahna bezaklari (`src/museum/decor.ts`): Klassik — marmar ustunlar; Bog‘ — daraxtlar va
   kapalaklar; Kosmos — yulduzlar, sayyoralar; Marry me — atirgul arkasi, o‘zingiz yozgan katta
   yozuv, royal, sharlar va oxirgi xonada yog‘adigan gulbarglar
-- "Marry me" (`src/museum/proposal.ts`) — muzey emas, kechki shahar ustidagi tom terrasasi:
+- "Marry me" (`src/museum/proposal.ts`) — muzey emas, Istanbulda Bosfor ustidagi tom terrasasi
+  (fon: `src/museum/istanbul.ts` — suv, masjidlar, chiroqlari rang almashadigan ko‘prik, Galata minorasi,
+  paromlar, chag‘alaylar):
   shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
   va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
   - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, yo‘lak chetidagi gullar egilib qaytadi,

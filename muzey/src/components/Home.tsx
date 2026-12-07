@@ -106,7 +106,7 @@ type HomeProps = {
 export function Home({ busy, notice, onFiles, mine, onOpen, onDelete }: HomeProps) {
   const { t, lang } = useI18n()
   const steps: Key[] = ['steps.pick', 'steps.walk', 'steps.send']
-  const fmt = (n: number) => fmtNum(n, lang) + (lang === 'en' ? ' UZS' : lang === 'ru' ? ' сум' : ' so‘m')
+  const fmt = (n: number) => fmtNum(n, lang) + (lang === 'en' || lang === 'tr' ? ' UZS' : lang === 'ru' ? ' сум' : ' so‘m')
   return (
     <>
       <Header />

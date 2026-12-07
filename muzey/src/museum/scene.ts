@@ -108,7 +108,7 @@ export function createMuseum(
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(pal.bg)
   scene.fog = new THREE.Fog(pal.bg, pal.fog[0] * 1.8, pal.fog[1] * 1.6)
-  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 220)
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 340)
 
   const disposables: { dispose: () => void }[] = []
   const track = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x)

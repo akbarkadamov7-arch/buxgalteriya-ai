@@ -3,7 +3,7 @@ import * as THREE from 'three'
 // Kod ichida yasaladigan PBR teksturalar: rang (map), relyef (normalMap) va
 // yaltirash (roughnessMap). Hammasi takrorlanuvchan (seamless), tashqi fayl yo'q.
 
-export type Kind = 'wood' | 'deck' | 'marble' | 'grass' | 'plaster' | 'fabric' | 'stone'
+export type Kind = 'wood' | 'deck' | 'marble' | 'grass' | 'plaster' | 'fabric' | 'stone' | 'water'
 export type PBR = { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture; dispose: () => void }
 
 // --- Shovqin (seamless value noise + fbm) ---
@@ -153,6 +153,15 @@ function build(kind: Kind, A: number[], B: number[], S: number) {
       rough[i] = 0.75 + small * 0.2
     }
     nStrength = kind === 'stone' ? 4 : 0.45
+  } else if (kind === 'water') {
+    // mayda to'lqinlar: bir yo'nalishda cho'zilgan shovqin
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S
+      const w1 = fbm(noise, u, v, 6, 4), w2 = fbm(noise, u, v * 0.5, 24, 3)
+      const i = y * S + x
+      col.set(mix(B, A, w1), i * 3); hgt[i] = w1 * 0.6 + w2 * 0.5; rough[i] = 0.1 + w2 * 0.15
+    }
+    nStrength = 5
   } else {
     // fabric: polotno to'quv (dasturxon, baxmal)
     const W = 96
