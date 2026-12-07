@@ -48,6 +48,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Sahna bezaklari (`src/museum/decor.ts`): Klassik — marmar ustunlar; Bog‘ — daraxtlar va
   kapalaklar; Kosmos — yulduzlar, sayyoralar; Marry me — atirgul arkasi, o‘zingiz yozgan katta
   yozuv, royal, sharlar va oxirgi xonada yog‘adigan gulbarglar
+- "Marry me" (`src/museum/proposal.ts`) — muzey emas, kechki shahar ustidagi tom terrasasi:
+  shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
+  va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi

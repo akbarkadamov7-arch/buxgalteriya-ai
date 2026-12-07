@@ -186,7 +186,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
 
       {hint && ready && !chatOpen && (
         <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4 sm:bottom-8">
-          <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{touch ? t('museum.hint_mob') : t('museum.hint_desk')}</p>
+          <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (state.theme === 'marry' ? '' : t('museum.hint_stairs'))}</p>
         </div>
       )}
 

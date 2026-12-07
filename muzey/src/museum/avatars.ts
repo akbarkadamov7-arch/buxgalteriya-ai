@@ -22,47 +22,93 @@ function geo(key: string, make: () => THREE.BufferGeometry) {
 }
 
 function penguin(color: string): Avatar {
-  const black = new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.6 })
-  const white = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.7 })
-  const orange = new THREE.MeshStandardMaterial({ color: 0xf59e2b, roughness: 0.5 })
-  const scarf = new THREE.MeshStandardMaterial({ color, roughness: 0.8 })
-  const eye = new THREE.MeshBasicMaterial({ color: 0x111111 })
+  const black = new THREE.MeshStandardMaterial({ color: 0x1f232b, roughness: 0.45, metalness: 0.05 })
+  const white = new THREE.MeshStandardMaterial({ color: 0xfbfbfa, roughness: 0.6 })
+  const orange = new THREE.MeshStandardMaterial({ color: 0xf59a23, roughness: 0.45 })
+  const beakDark = new THREE.MeshStandardMaterial({ color: 0xd9771a, roughness: 0.5 })
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xffc94d, roughness: 0.6 })
+  const scarf = new THREE.MeshStandardMaterial({ color, roughness: 0.85 })
+  const eye = new THREE.MeshStandardMaterial({ color: 0x0b0b0e, roughness: 0.1 })
+  const shine = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const blush = new THREE.MeshBasicMaterial({ color: 0xff8fa8, transparent: true, opacity: 0.55, depthWrite: false })
   const g = new THREE.Group()
-  const body = new THREE.Group()
-  g.add(body)
+  const body = new THREE.Group(); g.add(body)
+  const sphere = geo('sph', () => new THREE.SphereGeometry(1, 28, 20))
 
-  const sphere = geo('sph', () => new THREE.SphereGeometry(1, 24, 18))
-  const torso = new THREE.Mesh(sphere, black); torso.scale.set(0.32, 0.4, 0.3); torso.position.y = 0.42; body.add(torso)
-  const belly = new THREE.Mesh(sphere, white); belly.scale.set(0.25, 0.32, 0.2); belly.position.set(0, 0.4, 0.13); body.add(belly)
-  const head = new THREE.Mesh(sphere, black); head.scale.setScalar(0.22); head.position.y = 0.86; body.add(head)
-  const face = new THREE.Mesh(sphere, white); face.scale.set(0.16, 0.14, 0.12); face.position.set(0, 0.85, 0.12); body.add(face)
+  // Tana va bosh — bitta silliq shakl (aylantirib yasalgan profil)
+  const trunk = geo('pg-body', () => {
+    const c = new THREE.SplineCurve([
+      [0.001, 0.05], [0.2, 0.08], [0.31, 0.22], [0.335, 0.4], [0.3, 0.58], [0.235, 0.72], [0.225, 0.8], [0.235, 0.9], [0.2, 1.0], [0.11, 1.07], [0.001, 1.09],
+    ].map(([x, y]) => new THREE.Vector2(x, y)))
+    return new THREE.LatheGeometry(c.getPoints(40), 40)
+  })
+  const torso = new THREE.Mesh(trunk, black); body.add(torso)
+  // oq qorin va yuz
+  const belly = new THREE.Mesh(sphere, white); belly.scale.set(0.255, 0.33, 0.2); belly.position.set(0, 0.39, 0.13); body.add(belly)
+  const head = new THREE.Group(); head.position.y = 0.9; body.add(head)
   for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(sphere, eye); e.scale.setScalar(0.028); e.position.set(s * 0.065, 0.9, 0.225); body.add(e)
+    const patch = new THREE.Mesh(sphere, white); patch.scale.set(0.095, 0.1, 0.08); patch.position.set(s * 0.068, 0.01, 0.155); head.add(patch)
   }
-  const beak = new THREE.Mesh(geo('cone', () => new THREE.ConeGeometry(0.05, 0.13, 12)), orange)
-  beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.84, 0.28); body.add(beak)
-  const sc = new THREE.Mesh(geo('torus', () => new THREE.TorusGeometry(0.2, 0.05, 10, 24)), scarf)
-  sc.rotation.x = Math.PI / 2; sc.position.y = 0.7; body.add(sc)
-  const flippers: THREE.Mesh[] = []
+  const chin = new THREE.Mesh(sphere, white); chin.scale.set(0.12, 0.08, 0.09); chin.position.set(0, -0.07, 0.15); head.add(chin)
+  // ko'zlar: yaltiroq qora va oq uchqun
+  const eyes: THREE.Group[] = []
   for (const s of [-1, 1]) {
-    const f = new THREE.Mesh(sphere, black); f.scale.set(0.05, 0.22, 0.12)
-    f.position.set(s * 0.32, 0.45, 0); f.rotation.z = s * 0.25; body.add(f); flippers.push(f)
+    const e = new THREE.Group(); e.position.set(s * 0.07, 0.025, 0.225); head.add(e); eyes.push(e)
+    const ball = new THREE.Mesh(sphere, eye); ball.scale.set(0.042, 0.05, 0.03); e.add(ball)
+    const hl = new THREE.Mesh(sphere, shine); hl.scale.setScalar(0.013); hl.position.set(s * 0.01 + 0.008, 0.018, 0.026); e.add(hl)
+    const ck = new THREE.Mesh(sphere, blush); ck.scale.set(0.035, 0.02, 0.01); ck.position.set(s * 0.045, -0.055, -0.01); e.add(ck)
   }
-  const feet: THREE.Mesh[] = []
+  // tumshuq: ustki va pastki qism
+  const bu = new THREE.Mesh(geo('pg-beak', () => new THREE.ConeGeometry(0.045, 0.12, 16)), orange)
+  bu.rotation.x = Math.PI / 2; bu.scale.set(1, 1, 0.7); bu.position.set(0, -0.025, 0.27); head.add(bu)
+  const bl = new THREE.Mesh(geo('pg-beak2', () => new THREE.ConeGeometry(0.032, 0.08, 12)), beakDark)
+  bl.rotation.x = Math.PI / 2; bl.scale.set(1, 1, 0.6); bl.position.set(0, -0.05, 0.25); head.add(bl)
+  // tepadagi kokilcha
+  for (const [x, r] of [[-0.015, 0.25], [0.02, -0.2]]) {
+    const t = new THREE.Mesh(geo('pg-tuft', () => new THREE.ConeGeometry(0.022, 0.09, 8)), black); t.position.set(x, 0.19, 0.0); t.rotation.z = r; head.add(t)
+  }
+  // bo'yindagi sariq dog'lar va sharf (rang — mehmonning rangi)
   for (const s of [-1, 1]) {
-    const f = new THREE.Mesh(sphere, orange); f.scale.set(0.09, 0.035, 0.13)
-    f.position.set(s * 0.12, 0.03, 0.06); g.add(f); feet.push(f)
+    const y = new THREE.Mesh(sphere, yellow); y.scale.set(0.035, 0.07, 0.05); y.position.set(s * 0.2, 0.72, 0.1); y.rotation.z = s * 0.4; body.add(y)
   }
+  const sc = new THREE.Mesh(geo('pg-scarf', () => new THREE.TorusGeometry(0.215, 0.042, 12, 32)), scarf)
+  sc.rotation.x = Math.PI / 2; sc.position.y = 0.74; body.add(sc)
+  const tail = new THREE.Mesh(geo('pg-scarf-end', () => new THREE.BoxGeometry(0.07, 0.2, 0.025)), scarf)
+  tail.position.set(0.1, 0.63, -0.19); tail.rotation.set(-0.25, 0, 0.15); body.add(tail)
+  // qanotlar (yelkadan aylanadi)
+  const flippers = [-1, 1].map(s => {
+    const p = new THREE.Group(); p.position.set(s * 0.29, 0.62, 0.0); body.add(p)
+    const f = new THREE.Mesh(sphere, black); f.scale.set(0.045, 0.23, 0.11); f.position.set(s * 0.02, -0.2, 0); p.add(f)
+    return p
+  })
+  // dum
+  const tl = new THREE.Mesh(geo('pg-tail', () => new THREE.ConeGeometry(0.08, 0.16, 12)), black)
+  tl.position.set(0, 0.1, -0.29); tl.rotation.x = -2.2; body.add(tl)
+  // oyoqlar: uch barmoqli panjalar
+  const toe = geo('pg-toe', () => new THREE.CapsuleGeometry(0.025, 0.08, 4, 8))
+  const feet = [-1, 1].map(s => {
+    const f = new THREE.Group(); f.position.set(s * 0.12, 0.025, 0.08); g.add(f)
+    for (const a of [-0.45, 0, 0.45]) { const t = new THREE.Mesh(toe, orange); t.rotation.set(Math.PI / 2, 0, 0); t.rotation.y = a; t.position.set(Math.sin(a) * 0.04, 0, Math.cos(a) * 0.05); t.scale.y = 0.9; f.add(t) }
+    return f
+  })
+  let blinkAt = 2 + Math.random() * 3
   return {
-    group: g, height: 1.1,
+    group: g, height: 1.15,
     animate(t, speed) {
       const k = Math.min(speed / 2.6, 1)
-      body.rotation.z = Math.sin(t * 9) * 0.12 * k
-      body.position.y = Math.abs(Math.sin(t * 9)) * 0.03 * k
-      flippers.forEach((f, i) => (f.rotation.z = (i ? 1 : -1) * (0.25 + (0.3 + Math.sin(t * 9) * 0.3) * k)))
-      feet.forEach((f, i) => (f.position.z = 0.06 + Math.sin(t * 9 + i * Math.PI) * 0.07 * k))
+      const w = Math.sin(t * 9)
+      body.rotation.z = w * 0.13 * k
+      body.position.y = Math.abs(w) * 0.035 * k
+      head.rotation.z = k ? -w * 0.05 : Math.sin(t * 0.7) * 0.06
+      head.rotation.x = k ? 0 : Math.sin(t * 0.45) * 0.05
+      flippers.forEach((f, i) => (f.rotation.z = (i ? 1 : -1) * (0.12 + (0.35 + w * 0.25) * k + (k ? 0 : Math.sin(t * 1.3) * 0.04))))
+      feet.forEach((f, i) => { f.position.z = 0.08 + Math.sin(t * 9 + i * Math.PI) * 0.08 * k; f.position.y = 0.025 + Math.max(0, Math.sin(t * 9 + i * Math.PI)) * 0.04 * k })
+      // ko'z qisish
+      if (t > blinkAt + 0.14) blinkAt = t + 2.5 + Math.random() * 3
+      const shut = t > blinkAt && t < blinkAt + 0.14
+      eyes.forEach(e => (e.scale.y = shut ? 0.12 : 1))
     },
-    dispose: mats([black, white, orange, scarf, eye]),
+    dispose: mats([black, white, orange, beakDark, yellow, scarf, eye, shine, blush]),
   }
 }
 

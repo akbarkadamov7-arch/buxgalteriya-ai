@@ -2,12 +2,12 @@ import * as THREE from 'three'
 import type { Theme } from '../media'
 import { P, type Circle } from './building'
 
-// Sahna bezaklari: markaziy haykal, o'rindiqlar, o'simliklar va har sahnaning o'zi:
-// klassik ustunlar, bog' daraxtlari va kapalaklari, kosmos yulduzlari,
-// "Marry me" uchun atirgul arkasi, royal, sharlar va gulbarglar.
+// Muzey bezaklari: markaziy haykal, o'rindiqlar, o'simliklar va har sahnaning o'zi:
+// klassik ustunlar, bog' daraxtlari va kapalaklari, kosmos yulduzlari.
+// ("Marry me" — alohida sahna: proposal.ts)
 
 let dotTex: THREE.CanvasTexture | null = null
-function roundDot(): THREE.Texture {
+export function roundDot(): THREE.Texture {
   if (dotTex) return dotTex
   const c = document.createElement('canvas'); c.width = c.height = 64
   const g = c.getContext('2d')!
@@ -23,7 +23,6 @@ export type DecorInfo = {
   floors: number; FH: number; CH: number
   top: number // yuqori qavat poli
   main: THREE.Vector3 // asosiy rasm devori (yuqori qavat)
-  sign?: string
 }
 
 export type Decor = { update: (t: number, dt: number, player: THREE.Vector3) => void; dispose: () => void; obstacles: Circle[] }
@@ -44,7 +43,6 @@ export function addDecor(scene: THREE.Scene, d: DecorInfo): Decor {
   if (d.theme === 'classic') columns(c)
   if (d.theme === 'garden') garden(c)
   if (d.theme === 'space') space(c)
-  if (d.theme === 'marry') marry(c)
 
   return {
     update: (t, dt, p) => up.forEach(u => u(t, dt, p)),
@@ -215,118 +213,5 @@ function space({ scene, d, tr, up }: Ctx) {
   up.push(t => {
     stars.rotation.y = t * 0.004
     planets.forEach((p, i) => (p.rotation.y = t * (0.1 + i * 0.05)))
-  })
-}
-
-// --- Marry me: yuqori qavatdagi orqa zal ---
-function marry({ scene, d, tr, up, obs }: Ctx) {
-  const Y = d.top, endZ = d.main.z
-  const arcR = 2.0, arcY = 1.75, arcZ = endZ + 0.4
-  const greenM = tr(new THREE.MeshStandardMaterial({ color: 0x4f7d45, roughness: 0.9 }))
-  const arc = new THREE.Mesh(tr(new THREE.TorusGeometry(arcR, 0.07, 8, 48, Math.PI)), greenM)
-  arc.position.set(0, Y + arcY, arcZ); scene.add(arc)
-  const legG = tr(new THREE.CylinderGeometry(0.07, 0.07, arcY, 8))
-  for (const s of [-1, 1]) {
-    const l = new THREE.Mesh(legG, greenM); l.position.set(s * arcR, Y + arcY / 2, arcZ); scene.add(l)
-    obs.push({ x: s * arcR, z: arcZ, r: 0.15, y0: Y, y1: Y + 2 })
-  }
-  const roseG = tr(new THREE.IcosahedronGeometry(0.11, 1))
-  const roseMs = [0xd7263d, 0xf25c7a, 0xffffff, 0xff9eb5].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, flatShading: true })))
-  for (let i = 0; i <= 40; i++) {
-    const a = (i / 40) * Math.PI
-    const r = new THREE.Mesh(roseG, roseMs[i % 4])
-    r.position.set(Math.cos(a) * arcR + (Math.random() - 0.5) * 0.1, Y + arcY + Math.sin(a) * arcR, arcZ + (Math.random() - 0.5) * 0.15)
-    r.scale.setScalar(0.8 + Math.random() * 0.6); scene.add(r)
-  }
-  for (let i = 0; i < 16; i++) for (const s of [-1, 1]) {
-    const r = new THREE.Mesh(roseG, roseMs[(i + (s > 0 ? 2 : 0)) % 4])
-    r.position.set(s * arcR + (Math.random() - 0.5) * 0.12, Y + (i / 16) * arcY + 0.1, arcZ + (Math.random() - 0.5) * 0.15); scene.add(r)
-  }
-
-  // Katta yozuv rasm ostida
-  const text = (d.sign || 'Marry me?').slice(0, 60)
-  const c = document.createElement('canvas'); c.width = 1400; c.height = 260
-  const g = c.getContext('2d')!
-  let size = 150
-  const font = () => `italic 600 ${size}px Fraunces, Georgia, serif`
-  g.font = font()
-  while (g.measureText(text).width > 1320 && size > 50) { size -= 6; g.font = font() }
-  g.textAlign = 'center'; g.textBaseline = 'middle'
-  g.shadowColor = 'rgba(194,50,73,.45)'; g.shadowBlur = 24
-  g.fillStyle = '#c23249'; g.fillText(text, 700, 135)
-  const tex = tr(new THREE.CanvasTexture(c)); tex.colorSpace = THREE.SRGBColorSpace
-  const sign = new THREE.Mesh(tr(new THREE.PlaneGeometry(3.6, 0.67)), tr(new THREE.MeshBasicMaterial({ map: tex, transparent: true })))
-  sign.position.set(0, Y + 0.85, endZ + 0.03); scene.add(sign)
-
-  // Royal
-  const piano = new THREE.Group()
-  const black = tr(new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.15, metalness: 0.3 }))
-  const white = tr(new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 }))
-  const shape = new THREE.Shape()
-  shape.moveTo(-0.75, 0); shape.lineTo(0.75, 0); shape.lineTo(0.75, 0.9)
-  shape.bezierCurveTo(0.75, 1.6, 0.1, 1.5, -0.1, 1.9); shape.lineTo(-0.75, 1.9); shape.lineTo(-0.75, 0)
-  const body = new THREE.Mesh(tr(new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: false })), black)
-  body.rotation.x = -Math.PI / 2; body.position.y = 0.62; piano.add(body)
-  const hinge = new THREE.Group(); hinge.position.set(0.75, 0.95, 0); hinge.rotation.z = 0.55; piano.add(hinge)
-  const lid = new THREE.Mesh(tr(new THREE.ShapeGeometry(shape)), tr(new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.15, metalness: 0.3, side: THREE.DoubleSide })))
-  lid.rotation.x = -Math.PI / 2; lid.position.x = -0.75; hinge.add(lid)
-  const keys = new THREE.Mesh(tr(new THREE.BoxGeometry(1.4, 0.05, 0.2)), white); keys.position.set(0, 0.8, 0.12); piano.add(keys)
-  const bk = tr(new THREE.BoxGeometry(0.05, 0.03, 0.12))
-  for (let i = 0; i < 14; i++) {
-    if ([2, 6, 9, 13].includes(i)) continue
-    const k = new THREE.Mesh(bk, black); k.position.set(-0.66 + i * 0.1, 0.83, 0.08); piano.add(k)
-  }
-  const legG2 = tr(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 8))
-  for (const [x, z] of [[-0.65, -0.05], [0.65, -0.05], [-0.4, -1.7]]) { const l = new THREE.Mesh(legG2, black); l.position.set(x, 0.31, z); piano.add(l) }
-  piano.position.set(-P.AX + 1.9, Y, endZ + 4.6); piano.rotation.y = Math.PI * 0.62
-  scene.add(piano)
-  piano.updateMatrixWorld()
-  const pc = piano.localToWorld(new THREE.Vector3(0, 0, -0.9))
-  obs.push({ x: pc.x, z: pc.z, r: 1.0, y0: Y, y1: Y + 1.5 })
-
-  // Sharlar: atrium bo'shlig'ida va yuqori zalda
-  const balG = tr(new THREE.SphereGeometry(0.24, 20, 16))
-  const balMs = [0xe0485e, 0xff9eb5, 0xffffff, 0xd7263d].map(col => tr(new THREE.MeshStandardMaterial({ color: col, roughness: 0.25, metalness: 0.1 })))
-  const strM = tr(new THREE.LineBasicMaterial({ color: 0xbbbbbb }))
-  const strG = tr(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.28, 0), new THREE.Vector3(0, -1.1, 0)]))
-  const balloons: { g: THREE.Group; y: number; ph: number }[] = []
-  const roof = d.floors * d.FH
-  for (let i = 0; i < 46; i++) {
-    const g = new THREE.Group()
-    const b = new THREE.Mesh(balG, balMs[i % 4]); b.scale.y = 1.18; g.add(b)
-    g.add(new THREE.Line(strG, strM))
-    let x: number, y: number, z: number
-    if (i < 30) { x = -1.6 + Math.random() * 5.2; y = 3 + Math.random() * (roof - 4); z = -3 - Math.random() * 15 }
-    else { x = (Math.random() - 0.5) * 11; y = Y + d.CH - 0.6 - Math.random() * 0.4; z = endZ + 1 + Math.random() * 7 }
-    g.position.set(x, y, z); scene.add(g); balloons.push({ g, y, ph: Math.random() * 6 })
-  }
-
-  // Gulbarglar: yuqori zalga kirganda yog'iladi
-  const n = 450
-  const pos = new Float32Array(n * 3)
-  const vel = new Float32Array(n)
-  const reset = (i: number, top: boolean) => {
-    pos[i * 3] = (Math.random() - 0.5) * (2 * P.AX - 0.6)
-    pos[i * 3 + 1] = Y + (top ? d.CH - 0.1 : Math.random() * d.CH)
-    pos[i * 3 + 2] = endZ + 0.3 + Math.random() * (P.AZ1 - endZ - 0.6)
-    vel[i] = 0.35 + Math.random() * 0.5
-  }
-  for (let i = 0; i < n; i++) reset(i, false)
-  const pg = tr(new THREE.BufferGeometry()); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  const petals = new THREE.Points(pg, tr(new THREE.PointsMaterial({ color: 0xf25c7a, size: 0.09, transparent: true, opacity: 0, map: roundDot(), depthWrite: false })))
-  scene.add(petals)
-  const pm = petals.material as THREE.PointsMaterial
-
-  up.push((t, dt, p) => {
-    for (const b of balloons) { b.g.position.y = b.y + Math.sin(t * 0.9 + b.ph) * 0.12; b.g.rotation.z = Math.sin(t * 0.7 + b.ph) * 0.08 }
-    const near = p.y > Y - 1 && p.z < P.AZ1 + 2
-    pm.opacity += ((near ? 0.95 : 0) - pm.opacity) * Math.min(1, dt * 2)
-    if (pm.opacity < 0.01) return
-    for (let i = 0; i < n; i++) {
-      pos[i * 3 + 1] -= vel[i] * dt
-      pos[i * 3] += Math.sin(t * 1.5 + i) * 0.003
-      if (pos[i * 3 + 1] < Y + 0.02) reset(i, true)
-    }
-    pg.attributes.position.needsUpdate = true
   })
 }

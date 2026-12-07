@@ -4,6 +4,7 @@ import { makeAvatar, textSprite, type Avatar } from './avatars'
 import { addDecor } from './decor'
 import { buildMuseum, groundAt, insideAny, pushOut, CH, FH, type Mats, type Spot } from './building'
 import { makeArt, type Art } from './art'
+import { buildProposal, type World } from './proposal'
 
 const EYE = 1.65
 
@@ -133,136 +134,150 @@ export function createMuseum(
   const disposables: { dispose: () => void }[] = []
   const track = <T extends { dispose: () => void }>(x: T) => (disposables.push(x), x)
 
-  // --- Materiallar ---
-  const ftex = track(floorTexture(pal.floor[0], pal.floor[1], pal.floorKind))
-  const neon = (c: number, k: number) => (pal.neon ? { emissive: c, emissiveIntensity: k } : {})
-  const mats: Mats = {
-    wall: track(new THREE.MeshStandardMaterial({ color: pal.wall, roughness: 0.95 })),
-    floor: track(new THREE.MeshStandardMaterial({ map: ftex, roughness: pal.floorKind === 'marble' ? 0.25 : pal.floorKind === 'grass' ? 1 : 0.6, metalness: 0.05 })),
-    ceil: track(new THREE.MeshStandardMaterial({ color: pal.ceil, roughness: 1 })),
-    skirt: track(new THREE.MeshStandardMaterial({ color: pal.skirt, metalness: pal.metal * 0.5, roughness: 0.5, ...neon(pal.skirt, 0.8) })),
-    stair: track(new THREE.MeshStandardMaterial({ color: pal.floorKind === 'grass' ? 0xd8cfbf : new THREE.Color(pal.floor[0]).getHex(), roughness: 0.45 })),
-    rail: track(new THREE.MeshStandardMaterial({ color: pal.metal > 0.4 ? pal.frame : 0x8d939b, metalness: 0.8, roughness: 0.3, ...neon(pal.frame, 0.9) })),
-    glass: track(new THREE.MeshStandardMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false })),
-    lamp: track(new THREE.MeshBasicMaterial({ color: pal.strip })),
-    door: track(new THREE.MeshStandardMaterial({ color: opts.theme === 'space' ? 0x1d2148 : 0x5b3a26, roughness: 0.5 })),
-    sky: track(new THREE.MeshBasicMaterial({ color: opts.theme === 'dark' ? 0x3d3128 : 0xf4fbff })),
-  }
-
-  // --- Joylashtirish ---
-  const mainItem = opts.items.find(i => i.id === opts.mainId && i.kind === 'image') ?? opts.items.find(i => i.kind === 'image') ?? null
-  const rest = opts.items.filter(i => i !== mainItem)
-  const F = rest.length > 14 ? 3 : 2
-  const marry = opts.theme === 'marry'
-  const bld = buildMuseum(scene, F, mats, !pal.ceiling, track)
-  const arts = Array.from({ length: 10 }, (_, i) => makeArt(opts.theme, i))
-  arts.forEach(a => track(a.tex))
-
-  // Rasmlarni qavatlarga teng taqsimlash, bo'sh devorlarga bezak kartinalar
-  const byFloor: Spot[][] = Array.from({ length: F }, () => [])
-  bld.spots.slice().sort((a, b) => a.order - b.order).forEach(s => byFloor[s.floor].push(s))
-  const slots: Slot[] = []
-  let k = 0, artN = 0
-  for (let f = 0; f < F; f++) {
-    const list = byFloor[f]
-    const q = Math.min(list.length, Math.floor(rest.length / F) + (f < rest.length % F ? 1 : 0))
-    const used = new Set<number>()
-    for (let i = 0; i < q; i++) {
-      let idx = Math.min(list.length - 1, Math.floor((i + 0.5) * list.length / q))
-      while (used.has(idx)) idx = (idx + 1) % list.length
-      used.add(idx)
-      slots.push({ item: rest[k++], ...list[idx] })
-    }
-    list.forEach((s, j) => { if (!used.has(j) && (j + f) % 3 !== 0) slots.push({ art: arts[artN++ % arts.length], ...s }) })
-  }
-  if (mainItem) slots.push({ item: mainItem, pos: bld.main.clone().setY(bld.top + (marry ? 2.25 : 1.95)), rotY: 0, maxW: marry ? 2.6 : 3.6, maxH: marry ? 1.45 : 2.4 })
-
-  // Muzey nomi: atrium ichida, birinchi qavat balkoni chetida osilgan
-  const signTex = track(signTexture(opts.title, pal.sign, pal.signBg))
-  const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(5.2, 0.97)), track(new THREE.MeshBasicMaterial({ map: signTex, transparent: true })))
-  sign.position.copy(bld.banner); scene.add(sign)
-
-  // --- Yorug'lik ---
-  scene.add(new THREE.HemisphereLight(0xffffff, pal.ground, pal.amb))
-  const sun = new THREE.DirectionalLight(0xffffff, pal.ceiling ? 0.35 : 0.9)
-  sun.position.set(6, 30, 8); scene.add(sun)
-  const roomLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(pal.lamp, pal.lampI * 1.5, 14, 1.4); scene.add(l); return l })
-  const atriumTop = new THREE.PointLight(pal.lamp, pal.lampI * 1.2, 22, 1.2)
-  atriumTop.position.set(0, F * FH - 1.2, -11); scene.add(atriumTop)
-  let curFloor = -1
-  const setFloor = (f: number) => {
-    if (f === curFloor) return
-    curFloor = f
-    bld.lights(f).forEach((p, i) => roomLights[i].position.copy(p))
-    opts.onFloor?.(f, F)
-  }
-
-  // --- Bezaklar ---
-  const decor = addDecor(scene, { theme: opts.theme, floors: F, FH, CH, top: bld.top, main: bld.main, sign: opts.sign })
-  const obstacles = decor.obstacles
-
-  // --- Rasmlar ---
+  // --- Rasm/video yuklash (ikkala dunyo uchun umumiy) ---
   const loader = new THREE.TextureLoader()
-  const frameMat = track(new THREE.MeshStandardMaterial({ color: pal.frame, roughness: 0.4, metalness: pal.metal, ...neon(pal.frame, 0.9) }))
-  const glowTex = pal.glow ? track(glowTexture()) : null
-  const glowMat = glowTex ? track(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) : null
-  const lampBar = track(new THREE.MeshStandardMaterial({ color: 0xc9a14a, metalness: 0.8, roughness: 0.3 }))
-  const unitBox = track(new THREE.BoxGeometry(1, 1, 1))
   const videos: VideoSlot[] = []
-  const userSlots = slots.filter(s => s.item)
-  let pending = userSlots.length
+  let pending = opts.items.length
   const done = () => { if (--pending <= 0) opts.onReady?.() }
   if (!pending) setTimeout(() => opts.onReady?.(), 0)
-
-  for (const s of slots) {
-    const ar = s.item ? s.item.w / s.item.h : s.art!.w / s.art!.h
-    let pw = s.maxW, ph = pw / ar
-    if (ph > s.maxH) { ph = s.maxH; pw = ph * ar }
-    const g = new THREE.Group()
-    g.position.copy(s.pos); g.rotation.y = s.rotY
-    const border = s.item ? 0.08 : 0.06
-    const frame = new THREE.Mesh(unitBox, frameMat)
-    frame.scale.set(pw + border * 2, ph + border * 2, 0.05); frame.position.z = 0.025; g.add(frame)
-    const mat = track(new THREE.MeshBasicMaterial({ color: 0xdddddd }))
-    const pic = new THREE.Mesh(track(new THREE.PlaneGeometry(pw, ph)), mat)
-    pic.position.z = 0.052; g.add(pic)
-    // rasm chirog'i
-    const bar = new THREE.Mesh(unitBox, lampBar)
-    bar.scale.set(Math.min(pw * 0.5, 1.1), 0.045, 0.06); bar.position.set(0, ph / 2 + border + 0.16, 0.16); g.add(bar)
-    if (glowMat) {
-      const gl = new THREE.Mesh(track(new THREE.PlaneGeometry(pw + 1.6, ph + 1.6)), glowMat)
-      gl.position.set(0, 0.35, 0.004); g.add(gl)
-    }
-    scene.add(g)
-
-    if (s.art) { mat.map = s.art.tex; mat.color.set(0xffffff); continue }
-    const item = s.item!
+  const attach = (item: Media, mat: THREE.MeshBasicMaterial, obj: THREE.Object3D) => {
     if (item.kind === 'image') {
       loader.load(item.url, tex => {
         tex.colorSpace = THREE.SRGBColorSpace
         tex.anisotropy = renderer.capabilities.getMaxAnisotropy()
         track(tex); mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true; done()
       }, undefined, done)
-    } else {
-      const v = document.createElement('video')
-      v.src = item.url; v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = 'anonymous'
-      const tex = track(new THREE.VideoTexture(v))
-      tex.colorSpace = THREE.SRGBColorSpace
-      mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true
-      v.addEventListener('loadeddata', done, { once: true })
-      v.addEventListener('error', done, { once: true })
-      v.load()
-      const wp = new THREE.Vector3(); g.updateMatrixWorld(); pic.getWorldPosition(wp)
-      videos.push({ video: v, pos: wp })
+      return
     }
+    const v = document.createElement('video')
+    v.src = item.url; v.muted = true; v.loop = true; v.playsInline = true; v.crossOrigin = 'anonymous'
+    const tex = track(new THREE.VideoTexture(v))
+    tex.colorSpace = THREE.SRGBColorSpace
+    mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true
+    v.addEventListener('loadeddata', done, { once: true })
+    v.addEventListener('error', done, { once: true })
+    v.load()
+    const wp = new THREE.Vector3(); obj.updateWorldMatrix(true, false); obj.getWorldPosition(wp)
+    videos.push({ video: v, pos: wp })
+  }
+
+  const world: World = opts.theme === 'marry'
+    ? buildProposal(scene, { items: opts.items, mainId: opts.mainId, sign: opts.sign, title: opts.title, attach, track, crowd: !!opts.onMove })
+    : museumWorld()
+  const F = world.floors
+  let curFloor = -1
+  const setFloor = (f: number) => {
+    if (f === curFloor) return
+    curFloor = f
+    world.lights?.(f)
+    opts.onFloor?.(f, F)
+  }
+
+  // Ko'p qavatli muzey binosi va uning rasmlari
+    function museumWorld(): World {
+    // --- Materiallar ---
+    const ftex = track(floorTexture(pal.floor[0], pal.floor[1], pal.floorKind))
+    const neon = (c: number, k: number) => (pal.neon ? { emissive: c, emissiveIntensity: k } : {})
+    const mats: Mats = {
+      wall: track(new THREE.MeshStandardMaterial({ color: pal.wall, roughness: 0.95 })),
+      floor: track(new THREE.MeshStandardMaterial({ map: ftex, roughness: pal.floorKind === 'marble' ? 0.25 : pal.floorKind === 'grass' ? 1 : 0.6, metalness: 0.05 })),
+      ceil: track(new THREE.MeshStandardMaterial({ color: pal.ceil, roughness: 1 })),
+      skirt: track(new THREE.MeshStandardMaterial({ color: pal.skirt, metalness: pal.metal * 0.5, roughness: 0.5, ...neon(pal.skirt, 0.8) })),
+      stair: track(new THREE.MeshStandardMaterial({ color: pal.floorKind === 'grass' ? 0xd8cfbf : new THREE.Color(pal.floor[0]).getHex(), roughness: 0.45 })),
+      rail: track(new THREE.MeshStandardMaterial({ color: pal.metal > 0.4 ? pal.frame : 0x8d939b, metalness: 0.8, roughness: 0.3, ...neon(pal.frame, 0.9) })),
+      glass: track(new THREE.MeshStandardMaterial({ color: 0xdff3ff, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false })),
+      lamp: track(new THREE.MeshBasicMaterial({ color: pal.strip })),
+      door: track(new THREE.MeshStandardMaterial({ color: opts.theme === 'space' ? 0x1d2148 : 0x5b3a26, roughness: 0.5 })),
+      sky: track(new THREE.MeshBasicMaterial({ color: opts.theme === 'dark' ? 0x3d3128 : 0xf4fbff })),
+    }
+  
+    // --- Joylashtirish ---
+    const mainItem = opts.items.find(i => i.id === opts.mainId && i.kind === 'image') ?? opts.items.find(i => i.kind === 'image') ?? null
+    const rest = opts.items.filter(i => i !== mainItem)
+    const F = rest.length > 14 ? 3 : 2
+    const bld = buildMuseum(scene, F, mats, !pal.ceiling, track)
+    const arts = Array.from({ length: 10 }, (_, i) => makeArt(opts.theme, i))
+    arts.forEach(a => track(a.tex))
+  
+    // Rasmlarni qavatlarga teng taqsimlash, bo'sh devorlarga bezak kartinalar
+    const byFloor: Spot[][] = Array.from({ length: F }, () => [])
+    bld.spots.slice().sort((a, b) => a.order - b.order).forEach(s => byFloor[s.floor].push(s))
+    const slots: Slot[] = []
+    let k = 0, artN = 0
+    for (let f = 0; f < F; f++) {
+      const list = byFloor[f]
+      const q = Math.min(list.length, Math.floor(rest.length / F) + (f < rest.length % F ? 1 : 0))
+      const used = new Set<number>()
+      for (let i = 0; i < q; i++) {
+        let idx = Math.min(list.length - 1, Math.floor((i + 0.5) * list.length / q))
+        while (used.has(idx)) idx = (idx + 1) % list.length
+        used.add(idx)
+        slots.push({ item: rest[k++], ...list[idx] })
+      }
+      list.forEach((s, j) => { if (!used.has(j) && (j + f) % 3 !== 0) slots.push({ art: arts[artN++ % arts.length], ...s }) })
+    }
+    if (mainItem) slots.push({ item: mainItem, pos: bld.main.clone().setY(bld.top + 1.95), rotY: 0, maxW: 3.6, maxH: 2.4 })
+  
+    // Muzey nomi: atrium ichida, birinchi qavat balkoni chetida osilgan
+    const signTex = track(signTexture(opts.title, pal.sign, pal.signBg))
+    const sign = new THREE.Mesh(track(new THREE.PlaneGeometry(5.2, 0.97)), track(new THREE.MeshBasicMaterial({ map: signTex, transparent: true })))
+    sign.position.copy(bld.banner); scene.add(sign)
+  
+    // --- Yorug'lik ---
+    scene.add(new THREE.HemisphereLight(0xffffff, pal.ground, pal.amb))
+    const sun = new THREE.DirectionalLight(0xffffff, pal.ceiling ? 0.35 : 0.9)
+    sun.position.set(6, 30, 8); scene.add(sun)
+    const roomLights = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(pal.lamp, pal.lampI * 1.5, 14, 1.4); scene.add(l); return l })
+    const atriumTop = new THREE.PointLight(pal.lamp, pal.lampI * 1.2, 22, 1.2)
+    atriumTop.position.set(0, F * FH - 1.2, -11); scene.add(atriumTop)
+  
+    // --- Bezaklar ---
+    const decor = addDecor(scene, { theme: opts.theme, floors: F, FH, CH, top: bld.top, main: bld.main })
+  
+    // --- Rasmlar ---
+    const frameMat = track(new THREE.MeshStandardMaterial({ color: pal.frame, roughness: 0.4, metalness: pal.metal, ...neon(pal.frame, 0.9) }))
+    const glowTex = pal.glow ? track(glowTexture()) : null
+    const glowMat = glowTex ? track(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) : null
+    const lampBar = track(new THREE.MeshStandardMaterial({ color: 0xc9a14a, metalness: 0.8, roughness: 0.3 }))
+    const unitBox = track(new THREE.BoxGeometry(1, 1, 1))
+  
+    for (const s of slots) {
+      const ar = s.item ? s.item.w / s.item.h : s.art!.w / s.art!.h
+      let pw = s.maxW, ph = pw / ar
+      if (ph > s.maxH) { ph = s.maxH; pw = ph * ar }
+      const g = new THREE.Group()
+      g.position.copy(s.pos); g.rotation.y = s.rotY
+      const border = s.item ? 0.08 : 0.06
+      const frame = new THREE.Mesh(unitBox, frameMat)
+      frame.scale.set(pw + border * 2, ph + border * 2, 0.05); frame.position.z = 0.025; g.add(frame)
+      const mat = track(new THREE.MeshBasicMaterial({ color: 0xdddddd }))
+      const pic = new THREE.Mesh(track(new THREE.PlaneGeometry(pw, ph)), mat)
+      pic.position.z = 0.052; g.add(pic)
+      // rasm chirog'i
+      const bar = new THREE.Mesh(unitBox, lampBar)
+      bar.scale.set(Math.min(pw * 0.5, 1.1), 0.045, 0.06); bar.position.set(0, ph / 2 + border + 0.16, 0.16); g.add(bar)
+      if (glowMat) {
+        const gl = new THREE.Mesh(track(new THREE.PlaneGeometry(pw + 1.6, ph + 1.6)), glowMat)
+        gl.position.set(0, 0.35, 0.004); g.add(gl)
+      }
+      scene.add(g)
+  
+      if (s.art) { mat.map = s.art.tex; mat.color.set(0xffffff); continue }
+      attach(s.item!, mat, pic)
+    }
+  
+    return {
+    floors: F, regions: bld.regions, solids: bld.solids, cam: bld.cam, obstacles: decor.obstacles,
+    start: new THREE.Vector3(opts.onMove ? 1.2 + (Math.random() - 0.5) * 2 : 1.2, 0, -4),
+    lights: f => bld.lights(f).forEach((p, i) => roomLights[i].position.copy(p)),
+    update: decor.update, dispose: decor.dispose,
+  }
   }
 
   // --- Boshqaruv ---
   let yaw = 0, pitch = 0, heading = 0
-  const START_Z = -4
-  // mehmonlar bir-birining ustiga tushmasin: kirishda biroz tasodifiy joy
-  const START_X = opts.onMove ? 1.2 + (Math.random() - 0.5) * 2 : 1.2
-  const pos = new THREE.Vector3(START_X, 0, START_Z) // y — oyoq balandligi
+  // mehmonlar bir-birining ustiga tushmasin: kirish joyi biroz tasodifiy (world.start)
+  const pos = world.start.clone() // y — oyoq balandligi
   let visY = 0
   const keys = new Set<string>()
   const third = opts.mascot !== 'none'
@@ -322,8 +337,8 @@ export function createMuseum(
   // Siljishga urinish: devor/to'siqdan itarib, ostida pol bo'lsa qabul qilinadi
   function attempt(x: number, z: number, y: number) {
     const p = { x, z }
-    pushOut(p, y, R, bld.solids, obstacles)
-    const g = groundAt(bld.regions, p.x, p.z, y)
+    pushOut(p, y, R, world.solids, world.obstacles)
+    const g = groundAt(world.regions, p.x, p.z, y)
     return g === null ? null : { x: p.x, z: p.z, y: g }
   }
 
@@ -370,7 +385,7 @@ export function createMuseum(
       let free = 1
       for (let i = 1; i <= 14; i++) {
         const k = i / 14
-        if (insideAny(head.x + (want.x - head.x) * k, head.y + (want.y - head.y) * k, head.z + (want.z - head.z) * k, bld.cam, 0.2)) { free = (i - 1) / 14; break }
+        if (insideAny(head.x + (want.x - head.x) * k, head.y + (want.y - head.y) * k, head.z + (want.z - head.z) * k, world.cam, 0.2)) { free = (i - 1) / 14; break }
       }
       camK = free < camK ? free : camK + (free - camK) * Math.min(1, dt * 3)
       camera.position.copy(head).lerp(want, camK)
@@ -398,7 +413,7 @@ export function createMuseum(
       if (now > b.until) { b.sp.sprite.removeFromParent(); b.sp.dispose(); bubbles.delete(k) }
     }
 
-    decor.update(t, dt, feet.set(pos.x, pos.y, pos.z))
+    world.update(t, dt, feet.set(pos.x, pos.y, pos.z))
 
     // o'z holatimni yuborish (~10 marta/s, faqat o'zgarsa)
     if (opts.onMove && now - lastSent > 100) {
@@ -451,24 +466,24 @@ export function createMuseum(
     goTo(x, y, z) {
       // sherigining yoniga: bo'sh joy topilguncha atrofini tekshiramiz
       for (const [ox, oz] of [[0, 1.2], [1.2, 0], [-1.2, 0], [0, -1.2], [0.8, 0.8], [-0.8, 0.8], [0, 0]]) {
-        const g = groundAt(bld.regions, x + ox, z + oz, y)
+        const g = groundAt(world.regions, x + ox, z + oz, y)
         if (g === null) continue
         const p = { x: x + ox, z: z + oz }
-        pushOut(p, g, R, bld.solids, obstacles)
-        const g2 = groundAt(bld.regions, p.x, p.z, g)
+        pushOut(p, g, R, world.solids, world.obstacles)
+        const g2 = groundAt(world.regions, p.x, p.z, g)
         if (g2 === null) continue
         pos.set(p.x, g2, p.z); visY = g2
         yaw = Math.atan2(-(x - p.x), -(z - p.z)); heading = yaw
         return
       }
     },
-    reset() { pos.set(START_X, 0, START_Z); visY = 0; yaw = 0; heading = 0; pitch = third ? -0.12 : 0 },
+    reset() { pos.copy(world.start); visY = 0; yaw = 0; heading = 0; pitch = third ? -0.12 : 0 },
     dispose() {
       cancelAnimationFrame(raf); ro.disconnect()
       removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
       videos.forEach(v => { v.video.pause(); v.video.removeAttribute('src'); v.video.load() })
       disposables.forEach(d => d.dispose())
-      decor.dispose()
+      world.dispose()
       for (const k of [...remotes.keys()]) dropRemote(k)
       for (const b of bubbles.values()) b.sp.dispose()
       me?.dispose()
