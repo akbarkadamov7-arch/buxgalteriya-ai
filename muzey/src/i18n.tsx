@@ -269,11 +269,12 @@ type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (k: Key, vars?: Record<s
 const I18n = createContext<Ctx>(null!)
 
 const STORE = 'galereyam:lang'
+function safeGet() { try { return localStorage.getItem(STORE) } catch { return null } }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => (localStorage.getItem(STORE) as Lang) || 'uz')
+  const [lang, setLangState] = useState<Lang>(() => (safeGet() as Lang) || 'uz')
   const setLang = (l: Lang) => {
-    localStorage.setItem(STORE, l)
+    try { localStorage.setItem(STORE, l) } catch { /* saqlab bo'lmasa ham ishlaydi */ }
     document.documentElement.lang = l
     setLangState(l)
   }
@@ -286,7 +287,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 export const useI18n = () => useContext(I18n)
-export const langChosen = () => !!localStorage.getItem(STORE)
+export const langChosen = () => !!safeGet()
 
 export function fmtNum(n: number, lang: Lang) {
   return new Intl.NumberFormat(lang === 'en' ? 'en-US' : lang === 'ru' ? 'ru-RU' : 'uz-UZ').format(n).replace(/,/g, ' ')
