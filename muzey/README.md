@@ -1,0 +1,60 @@
+# Galereyam — rasmlardan 3D muzey (muzeycha.uz tahlili asosida qayta qurilgan)
+
+## 1. Asl sayt tahlili (muzeycha.uz, 2026-12-07)
+
+**Mahsulot:** foydalanuvchi telefonidagi surat va videolarni tanlaydi, ular brauzerdagi 3D galereya
+devorlariga osiladi. Ichida yurib ko‘riladi, so‘ng yaqin kishiga havola yoki "yurakcha QR" sifatida
+sovg‘a qilinadi. Asosiy kanal: Telegram Mini App (`utm_source=telegram_gate`).
+
+**Texnologiya:** Laravel + Inertia.js + Vue 3, Tailwind CSS, Vite. Shriftlar: Manrope (matn) va
+Fraunces (sarlavhalar, kursiv aksent). Media Cloudflare R2’da. Telegram WebApp skripti faqat Mini App
+ichida yuklanadi. Google Analytics 4. Tarjimalar `/i18n/uz.*.js` faylida (~1 200 qator, uz/en/ru).
+
+**Ranglar:** paper `#f6f1ea`, cream `#fbf8f3`, ink `#1f1b16`, muted `#6f665b`, line `#e4dbcf`,
+rose `#e0485e`, rose-dark `#c23249`, rose-soft `#fde7ea`.
+
+**Bosh sahifa tuzilishi:** til tanlash oynasi (uz/en/ru) → header (logo, til, "Kirish") → hero
+("♥ Eng shaxsiy sovg‘a", "Rasmlaringizdan *kichkina muzey* yarating", 3 qadam) → rasm tanlash kartasi
+(drag & drop, 30 rasm, 5 video, 10 MB) → "Allaqachon N kishi foydalanmoqda" → sharhlar karuseli →
+footer (sotuvchi yuridik ma’lumotlari, oferta, maxfiylik, to‘lov tashkiloti, karta logolari).
+
+**Asosiy oqim:** rasmlarni tanlash → muzeyni ko‘rish (sahna, qahramon: pingvin/odamcha, nom) →
+to‘lov (Payme, Click, Uzum/Paynet, chet el kartasi lava.top, Rossiya SBP) → email bilan akkaunt →
+sharh qoldirish → havola + yurakcha QR. Havola birinchi marta ochilgach muzey qulflanadi.
+
+**Sahnalar:** Yorug‘, Qorong‘i, "Birga sayr" (ikki kishi bir vaqtda, chat bilan), Marry me,
+To‘y taklifnomasi (sana, to‘yxona xaritasi, to‘yona kartasi).
+
+**Narxlar:** oddiy 17 000 so‘m / 90 kun, 59 000 / 1 yil; sahnali 25 000 / 89 000;
+to‘y 97 000 / 347 000; chet el kartasi $5–29 / yil.
+
+## 2. Bu loyihada nima qurilgan
+
+React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
+
+- Til tanlash oynasi va uz/en/ru tarjimalar (`src/i18n.tsx`)
+- Bosh sahifa: hero, drag & drop tanlagich, sharhlar karuseli, "Qanday ishlaydi", sahnalar, narxlar, FAQ, footer
+- Fayllarni tayyorlash: EXIF bo‘yicha burish, 2048 px gacha kichraytirish, limitlar (`src/media.ts`)
+- Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul), asosiy rasm (★), qo‘shish/o‘chirish
+- 3D muzey (`src/museum/scene.ts`): zallar va arkalar, nom yozilgan peshtoq, ramkalar, kechki
+  sahnada iliq yorug‘lik, videolar 3 m ga yaqinlashganda o‘zi qo‘yiladi, devorlarga urilish,
+  kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash
+- Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
+
+**Hali yo‘q (backend kerak):** foydalanuvchi akkauntlari, rasmlarni serverga yuklash, haqiqiy
+havolalar, to‘lov integratsiyalari (Payme/Click), Telegram Mini App, "Birga sayr", to‘y sahnasi.
+
+## 3. Brend
+
+Boshqa kompaniyaning nomi va yuridik ma’lumotlari ishlatilmagan: barchasi `src/brand.ts` da
+o‘rinbosar. Sharhlar "namuna" deb belgilangan; haqiqiy sharhlaringiz bilan almashtiring.
+`audience: 0` bo‘lsa foydalanuvchilar soni ko‘rsatilmaydi.
+
+## Ishga tushirish
+
+```bash
+cd muzey
+npm install
+npm run dev      # http://localhost:5174
+npm run build    # dist/
+```

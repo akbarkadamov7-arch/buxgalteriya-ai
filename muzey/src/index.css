@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f1ea;
+  --color-cream: #fbf8f3;
+  --color-ink: #1f1b16;
+  --color-muted: #6f665b;
+  --color-line: #e4dbcf;
+  --color-rose: #e0485e;
+  --color-rose-dark: #c23249;
+  --color-rose-soft: #fde7ea;
+  --font-sans: Manrope, ui-sans-serif, system-ui, sans-serif;
+  --font-serif: Fraunces, ui-serif, Georgia, serif;
+}
+
+html, body, #root { min-height: 100%; }
+body { @apply bg-paper text-ink antialiased font-sans; -webkit-tap-highlight-color: transparent; }
+
+.btn-rose {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-rose px-6 py-3 font-bold text-white
+    shadow-[0_10px_24px_-8px_rgba(224,72,94,.7)] transition hover:bg-rose-dark active:scale-[.98] disabled:opacity-50;
+}
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-5 py-2.5 font-semibold text-ink transition hover:border-ink/30;
+}
+.card { @apply rounded-3xl bg-white ring-1 ring-ink/5 shadow-[0_20px_50px_-30px_rgba(31,27,22,.35)]; }
+
+@keyframes marquee { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.marquee { animation: marquee 60s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+@keyframes float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+.float { animation: float 4s ease-in-out infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+.pulse-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+.sheet-in { animation: sheet-in .25s ease-out; }

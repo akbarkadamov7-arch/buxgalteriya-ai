@@ -1,0 +1,103 @@
+import { useRef, useState } from 'react'
+import { useI18n, type Key } from '../i18n'
+import type { Media, MuseumState, Theme } from '../media'
+import { Confirm, LangSwitch, Logo } from './ui'
+
+const THEMES: { id: Theme; bg: string }[] = [
+  { id: 'light', bg: 'linear-gradient(#fffaf2,#e9dfd1)' },
+  { id: 'dark', bg: 'linear-gradient(#3a2c22,#14100c)' },
+  { id: 'rose', bg: 'linear-gradient(#ffe9ec,#f2b9c3)' },
+]
+
+type Props = {
+  state: MuseumState
+  busy: boolean
+  notice: string | null
+  onChange: (s: MuseumState) => void
+  onAdd: (f: File[]) => void
+  onRemove: (id: string) => void
+  onEnter: () => void
+  onReset: () => void
+}
+
+export function Editor({ state, busy, notice, onChange, onAdd, onRemove, onEnter, onReset }: Props) {
+  const { t } = useI18n()
+  const input = useRef<HTMLInputElement>(null)
+  const [confirm, setConfirm] = useState(false)
+  const set = (p: Partial<MuseumState>) => onChange({ ...state, ...p })
+  const mainId = state.mainId ?? state.items.find(i => i.kind === 'image')?.id ?? null
+
+  return (
+    <div className="min-h-dvh pb-32">
+      <header className="mx-auto flex max-w-4xl items-center justify-between px-5 py-5">
+        <button onClick={() => setConfirm(true)} aria-label={t('editor.start_over')}><Logo /></button>
+        <LangSwitch />
+      </header>
+      <main className="mx-auto max-w-4xl space-y-6 px-5">
+        <h1 className="font-serif text-4xl font-semibold">{t('editor.title')}</h1>
+
+        <section className="card p-5">
+          <label className="block text-sm font-bold" htmlFor="mname">{t('editor.name')}</label>
+          <input id="mname" value={state.title} maxLength={40} placeholder={t('editor.name_ph')}
+            onChange={e => set({ title: e.target.value })}
+            className="mt-2 w-full rounded-xl border border-line bg-cream px-4 py-3 text-lg outline-none focus:border-rose focus:ring-2 focus:ring-rose/20" />
+          <p className="mt-2 text-sm text-muted">{t('editor.name_hint')}</p>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="text-sm font-bold">{t('editor.theme')}</h2>
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {THEMES.map(th => (
+              <button key={th.id} onClick={() => set({ theme: th.id })}
+                className={`rounded-2xl p-1.5 text-left transition ${state.theme === th.id ? 'ring-2 ring-rose' : 'ring-1 ring-line'}`}>
+                <div className="h-16 rounded-xl" style={{ background: th.bg }} />
+                <div className="px-1.5 pb-1 pt-2 text-sm font-semibold">{t(`themes.${th.id}` as Key)}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="card p-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold">{t('editor.images')} · {state.items.length}</h2>
+            <button className="btn-ghost !py-1.5 text-sm" disabled={busy} onClick={() => input.current?.click()}>
+              {busy ? '…' : `+ ${t('editor.add')}`}
+            </button>
+            <input ref={input} type="file" multiple hidden accept="image/*,video/mp4,video/quicktime,video/webm"
+              onChange={e => { onAdd([...(e.target.files ?? [])]); e.target.value = '' }} />
+          </div>
+          <p className="mt-1 text-sm text-muted">{t('editor.main_hint')}</p>
+          {notice && <p role="alert" className="mt-3 rounded-xl bg-rose-soft px-3 py-2 text-sm font-semibold text-rose-dark">{notice}</p>}
+          <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+            {state.items.map(m => <Thumb key={m.id} m={m} main={m.id === mainId} t={t} onMain={() => set({ mainId: m.id })} onRemove={() => onRemove(m.id)} />)}
+          </div>
+        </section>
+      </main>
+
+      <div className="fixed inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-paper via-paper to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
+        <button className="btn-rose w-full max-w-md py-4 text-lg" disabled={!state.items.length} onClick={onEnter}>{t('editor.enter')}</button>
+      </div>
+
+      {confirm && <Confirm title={t('start_over.title')} text={t('start_over.text')} yes={t('start_over.yes')}
+        onYes={() => { setConfirm(false); onReset() }} onNo={() => setConfirm(false)} />}
+    </div>
+  )
+}
+
+function Thumb({ m, main, t, onMain, onRemove }: { m: Media; main: boolean; t: (k: Key) => string; onMain: () => void; onRemove: () => void }) {
+  return (
+    <div className={`group relative aspect-square overflow-hidden rounded-xl bg-paper ${main ? 'ring-2 ring-rose' : ''}`}>
+      {m.kind === 'image'
+        ? <img src={m.url} alt="" className="h-full w-full object-cover" />
+        : <video src={m.url} muted playsInline className="h-full w-full object-cover" />}
+      {m.kind === 'video' && <span className="absolute left-1.5 top-1.5 rounded-md bg-ink/70 px-1.5 text-xs text-white">▶</span>}
+      {main && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-rose px-1.5 text-xs font-bold text-white">★ {t('editor.main')}</span>}
+      <div className="absolute right-1.5 top-1.5 flex gap-1">
+        {m.kind === 'image' && !main && (
+          <button onClick={onMain} title={t('editor.make_main')} className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-sm shadow">★</button>
+        )}
+        <button onClick={onRemove} aria-label="×" className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-sm shadow">✕</button>
+      </div>
+    </div>
+  )
+}
