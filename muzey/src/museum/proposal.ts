@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import type { Media } from '../media'
 import type { Box, Circle, Region } from './building'
 import { roundDot } from './decor'
+import { pbr, boxUV, envTexture } from './textures'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // "Marry me" — muzey emas: kechki shahar ustidagi tom terrasasi.
@@ -139,19 +141,20 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   scene.add(new THREE.Points(cityG, tr(new THREE.PointsMaterial({ size: 0.7, vertexColors: true, map: roundDot(), transparent: true, depthWrite: false }))))
 
   // --- Terrasa: taxta pol, shisha panjara ---
-  const plank = tr(canvasTex(512, 512, g => {
-    for (let i = 0; i < 8; i++) {
-      g.fillStyle = i % 2 ? '#a9744f' : '#b8835c'; g.fillRect(i * 64, 0, 64, 512)
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(i * 64, 0, 2, 512)
-      const off = (i * 173) % 512; g.fillRect(i * 64, off, 64, 2)
-      for (let k = 0; k < 30; k++) { g.fillStyle = `rgba(60,30,10,${Math.random() * 0.08})`; g.fillRect(i * 64 + Math.random() * 64, Math.random() * 512, 1, 60 + Math.random() * 120) }
-    }
-  }))
-  plank.wrapS = plank.wrapT = THREE.RepeatWrapping; plank.repeat.set((2 * HX) / 3, (Z0 - Z1) / 3)
-  const deck = new THREE.Mesh(tr(new THREE.PlaneGeometry(2 * HX, Z0 - Z1)), tr(new THREE.MeshStandardMaterial({ map: plank, roughness: 0.7 })))
+  const dk = tr(pbr('deck', '#c08a60', '#8a5434'))
+  const deckG = tr(new THREE.PlaneGeometry(2 * HX, Z0 - Z1))
+  { const uv = deckG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2 * HX / 2.6, uv.getY(i) * (Z0 - Z1) / 2.6) }
+  const deck = new THREE.Mesh(deckG, tr(new THREE.MeshStandardMaterial({ map: dk.map, normalMap: dk.normalMap, roughnessMap: dk.roughnessMap, roughness: 1 })))
   deck.rotation.x = -Math.PI / 2; deck.position.set(0, 0, (Z0 + Z1) / 2); scene.add(deck)
-  const stone = tr(new THREE.MeshStandardMaterial({ color: 0x3a2a3e, roughness: 0.9 }))
-  const base = new THREE.Mesh(unit, stone); base.scale.set(2 * HX + 0.4, 1.2, Z0 - Z1 + 0.4); base.position.set(0, -0.63, (Z0 + Z1) / 2); scene.add(base)
+  const st = tr(pbr('stone', '#4a3a4e', '#2e2232', 256))
+  const stone = tr(new THREE.MeshStandardMaterial({ map: st.map, normalMap: st.normalMap, roughnessMap: st.roughnessMap }))
+  const base = new THREE.Mesh(tr(boxUV(2 * HX + 0.4, 1.2, Z0 - Z1 + 0.4, 1.5)), stone); base.position.set(0, -0.63, (Z0 + Z1) / 2); scene.add(base)
+  // aks va yaltirash uchun kechki osmon muhiti
+  scene.environment = tr(envTexture('#3a2a6a', '#ff9a8a', '#2a1a30', [
+    { u: 0.5, v: 0.52, r: 120, c: 'rgba(255,190,140,1)' }, { u: 0.2, v: 0.3, r: 30, c: 'rgba(255,245,230,1)' },
+    { u: 0.8, v: 0.25, r: 50, c: 'rgba(255,200,170,.8)' }, { u: 0.35, v: 0.2, r: 40, c: 'rgba(255,220,180,.7)' },
+  ]))
+  scene.environmentIntensity = 0.5
 
   const wood = tr(new THREE.MeshStandardMaterial({ color: 0x8a5a3a, roughness: 0.55 }))
   const glass = tr(new THREE.MeshStandardMaterial({ color: 0xe8f3ff, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }))
@@ -237,13 +240,20 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   })
 
   // --- Shamlar yo'lagi va gulbarglar ---
-  const candleM = tr(new THREE.MeshStandardMaterial({ color: 0xfff6ea, roughness: 0.6, emissive: 0x553322, emissiveIntensity: 0.3 }))
-  const jarM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.25, roughness: 0.05, depthWrite: false }))
-  const candleG = tr(new THREE.CylinderGeometry(0.05, 0.05, 1, 14)), jarG = tr(new THREE.CylinderGeometry(0.08, 0.08, 1, 16, 1, true))
+  const candleM = tr(new THREE.MeshStandardMaterial({ color: 0xfff6ea, roughness: 0.55, emissive: 0x663311, emissiveIntensity: 0.35 }))
+  const jarM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.02, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide }))
+  const V2 = (x: number, y: number) => new THREE.Vector2(x, y)
+  // sham: yuqorisi erib botgan, chetida tomchilar; balandligi 1 (scale.y bilan)
+  const candleG = tr(new THREE.LatheGeometry([V2(0, 0), V2(0.05, 0), V2(0.05, 0.9), V2(0.053, 0.95), V2(0.047, 1), V2(0.03, 0.985), V2(0.005, 0.97), V2(0, 0.97)], 18))
+  // shisha banka: qalin tagi, yuqorida gardishi
+  const jarG = tr(new THREE.LatheGeometry([V2(0, 0.005), V2(0.072, 0.005), V2(0.08, 0.03), V2(0.082, 0.5), V2(0.078, 0.92), V2(0.084, 0.96), V2(0.086, 1), V2(0.081, 1)], 22))
+  const wickM = tr(new THREE.MeshBasicMaterial({ color: 0x221a14 }))
+  const wickG = tr(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4))
   const flamePts: THREE.Vector3[] = []
   const candle = (x: number, z: number, h: number) => {
-    const c = new THREE.Mesh(candleG, candleM); c.scale.y = h; c.position.set(x, h / 2, z); scene.add(c)
-    const j = new THREE.Mesh(jarG, jarM); j.scale.y = h + 0.08; j.position.set(x, (h + 0.08) / 2, z); scene.add(j)
+    const c = new THREE.Mesh(candleG, candleM); c.scale.y = h; c.position.set(x, 0, z); c.rotation.y = Math.random() * 6; scene.add(c)
+    const wk = new THREE.Mesh(wickG, wickM); wk.position.set(x, h + 0.01, z); scene.add(wk)
+    const j = new THREE.Mesh(jarG, jarM); j.scale.y = h + 0.1; j.position.set(x, 0, z); scene.add(j)
     flamePts.push(new THREE.Vector3(x, h + 0.04, z))
   }
   for (let z = -2.6; z > HEART_Z + 1.6; z -= 1.25) for (const s of [-1, 1]) candle(s * (1.05 + Math.random() * 0.08), z + (Math.random() - 0.5) * 0.15, 0.12 + Math.random() * 0.18)
@@ -409,66 +419,136 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
 
   // --- Uzuk qutichasi ---
   const ringG = new THREE.Group(); ringG.position.set(0, 0, HEART_Z); scene.add(ringG)
-  const ped = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.2, 0.26, 0.85, 28)), tr(new THREE.MeshStandardMaterial({ color: 0xfaf6f2, roughness: 0.4 })))
-  ped.position.y = 0.425; ringG.add(ped)
+  // marmar ustuncha: profilli asos va qopqoq
+  const mb = tr(pbr('marble', '#fbf7f2', '#f1e9e2', 256))
+  const pedP = [[0, 0], [0.27, 0], [0.27, 0.05], [0.24, 0.07], [0.24, 0.1], [0.2, 0.13], [0.17, 0.18], [0.16, 0.7], [0.18, 0.74], [0.2, 0.78], [0.24, 0.8], [0.24, 0.85], [0, 0.85]].map(([x, y]) => new THREE.Vector2(x, y))
+  const ped = new THREE.Mesh(tr(new THREE.LatheGeometry(pedP, 40)), tr(new THREE.MeshStandardMaterial({ map: mb.map, normalMap: mb.normalMap, roughnessMap: mb.roughnessMap, roughness: 0.7 })))
+  ringG.add(ped)
   obs.push({ x: 0, z: HEART_Z, r: 0.32, y0: 0, y1: 1 })
-  const velvet = tr(new THREE.MeshStandardMaterial({ color: 0xa3122e, roughness: 0.85 }))
-  const rb = new THREE.Mesh(unit, velvet); rb.scale.set(0.16, 0.08, 0.16); rb.position.y = 0.89; ringG.add(rb)
+  const vv = tr(pbr('fabric', '#b0163a', '#7a0c24', 256))
+  const velvet = tr(new THREE.MeshPhysicalMaterial({ map: vv.map, normalMap: vv.normalMap, roughness: 0.9, sheen: 1, sheenColor: new THREE.Color(0xff6b8a), sheenRoughness: 0.4 }))
+  const RB = (w: number, h: number, d: number) => tr(new RoundedBoxGeometry(w, h, d, 3, 0.015))
+  const rb = new THREE.Mesh(RB(0.16, 0.08, 0.16), velvet); rb.position.y = 0.89; ringG.add(rb)
+  const cushion = new THREE.Mesh(RB(0.13, 0.02, 0.13), tr(new THREE.MeshStandardMaterial({ color: 0xfff4ee, roughness: 0.8 }))); cushion.position.y = 0.925; ringG.add(cushion)
   const lidP = new THREE.Group(); lidP.position.set(0, 0.93, -0.08); ringG.add(lidP)
-  const lid = new THREE.Mesh(unit, velvet); lid.scale.set(0.16, 0.04, 0.16); lid.position.set(0, 0.02, 0.08); lidP.add(lid)
+  const lid = new THREE.Mesh(RB(0.16, 0.045, 0.16), velvet); lid.position.set(0, 0.02, 0.08); lidP.add(lid)
+  const goldTrim = new THREE.Mesh(RB(0.165, 0.008, 0.165), tr(new THREE.MeshStandardMaterial({ color: 0xe8c068, metalness: 1, roughness: 0.25 }))); goldTrim.position.y = 0.93; ringG.add(goldTrim)
   const ring = new THREE.Group(); ring.position.set(0, 0.98, 0.01); ringG.add(ring)
   const goldR = tr(new THREE.MeshStandardMaterial({ color: 0xf2c94c, metalness: 1, roughness: 0.18 }))
   ring.add(new THREE.Mesh(tr(new THREE.TorusGeometry(0.035, 0.007, 10, 32)), goldR))
-  const gem = new THREE.Mesh(tr(new THREE.OctahedronGeometry(0.018, 0)), tr(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0, emissive: 0xbfe6ff, emissiveIntensity: 0.6 })))
-  gem.position.y = 0.045; ring.add(gem)
+  // olmos: brilliant kesim (toj + pavilyon)
+  const gemG = tr(new THREE.LatheGeometry([V2(0, -0.018), V2(0.016, 0), V2(0.012, 0.006), V2(0.007, 0.009), V2(0, 0.009)], 8))
+  gemG.computeVertexNormals()
+  const gem = new THREE.Mesh(gemG, tr(new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0, ior: 2.4, transmission: 0.6, thickness: 0.02, emissive: 0xbfe6ff, emissiveIntensity: 0.5, flatShading: true })))
+  gem.position.y = 0.05; ring.add(gem)
+  for (const s of [-1, 1]) { const pr = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.0018, 0.0018, 0.016, 4)), goldR); pr.position.set(s * 0.008, 0.044, 0); pr.rotation.z = s * 0.4; ring.add(pr) }
   const sparkle = new THREE.Points(tr(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0.045, 0)])), tr(new THREE.PointsMaterial({ size: 0.25, map: roundDot(), color: 0xdff4ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
   ring.add(sparkle)
 
   // --- Ikki kishilik stol ---
   const table = new THREE.Group(); table.position.set(3.9, 0, -11.8); scene.add(table)
-  const cloth = tr(new THREE.MeshStandardMaterial({ color: 0xfffaf5, roughness: 0.9 }))
-  const top = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.62, 0.72, 0.74, 32, 1, true)), cloth); top.position.y = 0.37; table.add(top)
-  const disk = new THREE.Mesh(tr(new THREE.CircleGeometry(0.62, 32)), cloth); disk.rotation.x = -Math.PI / 2; disk.position.y = 0.741; table.add(disk)
+  const cl = tr(pbr('fabric', '#fffbf6', '#f3ebe2', 256))
+  cl.map.repeat.set(3, 3); cl.normalMap.repeat.set(3, 3)
+  const cloth = tr(new THREE.MeshStandardMaterial({ map: cl.map, normalMap: cl.normalMap, roughness: 0.92, side: THREE.DoubleSide }))
+  // dasturxon: tepadan pastga tushgan sari burmalari ko'payadi
+  const drape = tr(new THREE.CylinderGeometry(0.64, 0.74, 0.74, 96, 8, true))
+  { const pa = drape.attributes.position
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), a = Math.atan2(z, x), k = (0.37 - y) / 0.74
+      const r = Math.hypot(x, z) + Math.sin(a * 14) * 0.03 * k * k + 0.012 * k
+      pa.setXYZ(i, Math.cos(a) * r, y, Math.sin(a) * r)
+    }
+    drape.computeVertexNormals() }
+  const top = new THREE.Mesh(drape, cloth); top.position.y = 0.37; table.add(top)
+  const disk = new THREE.Mesh(tr(new THREE.CircleGeometry(0.64, 48)), cloth); disk.rotation.x = -Math.PI / 2; disk.position.y = 0.741; table.add(disk)
+  // runner (ingichka qizil yo'lak)
+  const run = new THREE.Mesh(unit, velvet); run.scale.set(1.3, 0.004, 0.22); run.position.y = 0.744; table.add(run)
   const glassM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, roughness: 0.05 }))
   const V = (x: number, y: number) => new THREE.Vector2(x, y)
   const wine = tr(new THREE.LatheGeometry([V(0, 0), V(0.035, 0.003), V(0.006, 0.012), V(0.006, 0.11), V(0.045, 0.15), V(0.05, 0.25)], 16))
+  const goldC = tr(new THREE.MeshStandardMaterial({ color: 0xe0b860, metalness: 1, roughness: 0.3 }))
+  const cushM = tr(new THREE.MeshStandardMaterial({ color: 0xfff1f3, roughness: 0.85 }))
+  const rodG = tr(new THREE.CylinderGeometry(0.011, 0.011, 1, 8))
   for (const s of [-1, 1]) {
     const w = new THREE.Mesh(wine, glassM); w.position.set(s * 0.22, 0.745, 0.12); table.add(w)
     const chair = new THREE.Group(); chair.position.set(s * 0.95, 0, 0); chair.rotation.y = s * Math.PI / 2; table.add(chair)
-    const seat = new THREE.Mesh(unit, wood); seat.scale.set(0.45, 0.05, 0.45); seat.position.y = 0.46; chair.add(seat)
-    const bk = new THREE.Mesh(unit, wood); bk.scale.set(0.45, 0.5, 0.04); bk.position.set(0, 0.72, 0.21); chair.add(bk)
-    for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) { const l = new THREE.Mesh(unit, metal); l.scale.set(0.035, 0.46, 0.035); l.position.set(lx, 0.23, lz); chair.add(l) }
+    // to'y stuli (oltin, ingichka tayoqchali) va yumshoq o'rindiq
+    const cush = new THREE.Mesh(RB(0.42, 0.05, 0.4), cushM); cush.position.y = 0.48; chair.add(cush)
+    const rail = (x: number, y: number, z: number, len: number, rx = 0, rz = 0) => { const m = new THREE.Mesh(rodG, goldC); m.scale.y = len; m.position.set(x, y, z); m.rotation.set(rx, 0, rz); chair.add(m) }
+    for (const lx of [-0.19, 0.19]) {
+      rail(lx, 0.23, -0.18, 0.47, 0.04); rail(lx, 0.64, 0.19, 0.95, -0.06)
+      rail(lx, 0.12, 0, 0.36, Math.PI / 2)
+    }
+    rail(0, 0.45, -0.19, 0.38, 0, Math.PI / 2); rail(0, 0.45, 0.19, 0.38, 0, Math.PI / 2)
+    for (const by of [0.66, 0.86, 1.06]) rail(0, by, 0.2 + (by - 0.64) * 0.06, 0.38, 0, Math.PI / 2)
+    for (const bx of [-0.09, 0, 0.09]) rail(bx, 0.76, 0.205, 0.2, -0.06)
   }
   const vase = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.05, 0.04, 0.16, 16)), glassM); vase.position.set(0, 0.83, -0.1); table.add(vase)
   const rose1 = new THREE.Mesh(roseG, roseMs[0]); rose1.position.set(0, 0.98, -0.1); rose1.scale.setScalar(0.7); table.add(rose1)
-  const tc = new THREE.Mesh(candleG, candleM); tc.scale.y = 0.14; tc.position.set(0.05, 0.81, 0.08); table.add(tc)
+  const tc = new THREE.Mesh(candleG, candleM); tc.scale.y = 0.14; tc.position.set(0.05, 0.745, 0.08); table.add(tc)
+  const plateG = tr(new THREE.LatheGeometry([V2(0, 0), V2(0.1, 0), V2(0.13, 0.012), V2(0.135, 0.016), V2(0, 0.006)], 32))
+  const plateM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 }))
+  for (const s of [-1, 1]) { const pt = new THREE.Mesh(plateG, plateM); pt.position.set(s * 0.38, 0.745, 0); table.add(pt) }
   table.updateMatrixWorld()
-  flamePts.push(table.localToWorld(new THREE.Vector3(0.05, 0.9, 0.08)))
+  flamePts.push(table.localToWorld(new THREE.Vector3(0.05, 0.925, 0.08)))
   flameG.setFromPoints(flamePts)
   obs.push({ x: 3.9, z: -11.8, r: 1.35, y0: 0, y1: 1.2 })
 
   // --- Royal ---
   const piano = new THREE.Group()
-  const black = tr(new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.15, metalness: 0.3 }))
-  const white = tr(new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 }))
+  const black = tr(new THREE.MeshStandardMaterial({ color: 0x060608, roughness: 0.22, metalness: 0, envMapIntensity: 0.12 }))
+  const white = tr(new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.35 }))
+  const brass = tr(new THREE.MeshStandardMaterial({ color: 0xd9b25a, metalness: 1, roughness: 0.3 }))
+  // royal korpusi: egri yon tomoni bilan, qirralari silliq
   const shape = new THREE.Shape()
   shape.moveTo(-0.75, 0); shape.lineTo(0.75, 0); shape.lineTo(0.75, 0.9)
-  shape.bezierCurveTo(0.75, 1.6, 0.1, 1.5, -0.1, 1.9); shape.lineTo(-0.75, 1.9); shape.lineTo(-0.75, 0)
-  const body = new THREE.Mesh(tr(new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: false })), black)
-  body.rotation.x = -Math.PI / 2; body.position.y = 0.62; piano.add(body)
-  const hinge = new THREE.Group(); hinge.position.set(0.75, 0.95, 0); hinge.rotation.z = 0.55; piano.add(hinge)
-  const pl = new THREE.Mesh(tr(new THREE.ShapeGeometry(shape)), tr(new THREE.MeshStandardMaterial({ color: 0x0d0d10, roughness: 0.15, metalness: 0.3, side: THREE.DoubleSide })))
-  pl.rotation.x = -Math.PI / 2; pl.position.x = -0.75; hinge.add(pl)
-  const keys = new THREE.Mesh(tr(new THREE.BoxGeometry(1.4, 0.05, 0.2)), white); keys.position.set(0, 0.8, 0.12); piano.add(keys)
-  for (let i = 0; i < 14; i++) {
-    if ([2, 6, 9, 13].includes(i)) continue
-    const k = new THREE.Mesh(unit, black); k.scale.set(0.05, 0.03, 0.12); k.position.set(-0.66 + i * 0.1, 0.83, 0.08); piano.add(k)
+  shape.bezierCurveTo(0.75, 1.6, 0.1, 1.5, -0.1, 1.9); shape.quadraticCurveTo(-0.2, 2.02, -0.4, 2.02); shape.lineTo(-0.75, 2.02); shape.lineTo(-0.75, 0)
+  const body = new THREE.Mesh(tr(new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3, curveSegments: 24 })), black)
+  body.rotation.x = -Math.PI / 2; body.position.y = 0.6; piano.add(body)
+  // ichki oltin rang (qopqoq ochiq turgani ko'rinsin)
+  // ichki qism: oltin rama, torlar va qizil namat
+  const harpTex = tr(canvasTex(256, 512, g => {
+    g.fillStyle = '#2a0f12'; g.fillRect(0, 0, 256, 512)
+    g.fillStyle = '#c9a24e'; g.beginPath(); g.moveTo(20, 500); g.lineTo(236, 500); g.lineTo(236, 300); g.bezierCurveTo(236, 120, 120, 120, 60, 30); g.lineTo(20, 30); g.closePath(); g.fill()
+    g.fillStyle = '#8a1424'; g.fillRect(20, 440, 216, 30)
+    g.strokeStyle = 'rgba(240,230,210,.85)'; g.lineWidth = 1
+    for (let x = 28; x < 232; x += 5) { g.beginPath(); g.moveTo(x, 470); g.lineTo(x, x < 120 ? 40 : 300 - (x - 120) * 0.2 - (232 - x) * 1.2); g.stroke() }
+  }))
+  harpTex.repeat.set(1 / 1.5, 1 / 2.02); harpTex.offset.set(0.5, 0)
+  const inner = new THREE.Mesh(tr(new THREE.ShapeGeometry(shape, 24)), tr(new THREE.MeshStandardMaterial({ map: harpTex, roughness: 0.5, metalness: 0.3 }))); inner.scale.set(0.95, 0.95, 1); inner.rotation.x = -Math.PI / 2; inner.position.set(0, 0.926, -0.05); piano.add(inner)
+  const hinge = new THREE.Group(); hinge.position.set(0.77, 0.93, 0); hinge.rotation.z = 0.5; piano.add(hinge)
+  const pl = new THREE.Mesh(tr(new THREE.ExtrudeGeometry(shape, { depth: 0.015, bevelEnabled: false, curveSegments: 24 })), black)
+  pl.rotation.x = -Math.PI / 2; pl.position.x = -0.77; hinge.add(pl)
+  // qopqoq tirgovuchi
+  const prop = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.008, 0.008, 0.62, 6)), black); prop.position.set(-0.05, 1.18, -1.15); prop.rotation.z = -0.35; piano.add(prop)
+  // klaviatura bloki
+  const kb = new THREE.Mesh(tr(new RoundedBoxGeometry(1.5, 0.1, 0.3, 2, 0.02)), black); kb.position.set(0, 0.75, 0.14); piano.add(kb)
+  const keyW = tr(new RoundedBoxGeometry(0.036, 0.022, 0.15, 1, 0.004)), keyB = tr(new RoundedBoxGeometry(0.022, 0.025, 0.09, 1, 0.004))
+  for (let i = 0; i < 36; i++) { const k = new THREE.Mesh(keyW, white); k.position.set(-0.665 + i * 0.038, 0.808, 0.2); piano.add(k) }
+  for (let i = 0; i < 35; i++) {
+    if ([2, 6].includes(i % 7)) continue
+    const k = new THREE.Mesh(keyB, black); k.position.set(-0.646 + i * 0.038, 0.825, 0.165); piano.add(k)
   }
-  const legG2 = tr(new THREE.CylinderGeometry(0.04, 0.05, 0.62, 8))
-  for (const [x, z] of [[-0.65, -0.05], [0.65, -0.05], [-0.4, -1.7]]) { const l = new THREE.Mesh(legG2, black); l.position.set(x, 0.31, z); piano.add(l) }
+  // nota tokchasi
+  const stand = new THREE.Mesh(tr(new RoundedBoxGeometry(0.7, 0.24, 0.02, 2, 0.008)), black); stand.position.set(0, 0.98, 0.0); stand.rotation.x = -0.25; piano.add(stand)
+  const sheet = new THREE.Mesh(tr(new THREE.PlaneGeometry(0.4, 0.2)), tr(new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 1 }))); sheet.position.set(0, 0.99, 0.013); sheet.rotation.x = -0.25; piano.add(sheet)
+  // oyoqlar (silliq, pastida mis g'ildirak)
+  const legG2 = tr(new THREE.LatheGeometry([V2(0, 0), V2(0.03, 0), V2(0.035, 0.05), V2(0.045, 0.08), V2(0.04, 0.3), V2(0.06, 0.55), V2(0.07, 0.6), V2(0, 0.6)], 14))
+  const caster = tr(new THREE.SphereGeometry(0.03, 10, 8))
+  for (const [x, z] of [[-0.65, -0.05], [0.65, -0.05], [-0.45, -1.75]]) {
+    const l = new THREE.Mesh(legG2, black); l.position.set(x, 0.02, z); piano.add(l)
+    const c = new THREE.Mesh(caster, brass); c.position.set(x, 0.03, z); piano.add(c)
+  }
+  // pedallar
+  const lyre = new THREE.Mesh(unit, black); lyre.scale.set(0.12, 0.5, 0.05); lyre.position.set(0, 0.32, -0.25); piano.add(lyre)
+  for (const px of [-0.04, 0, 0.04]) { const pd = new THREE.Mesh(unit, brass); pd.scale.set(0.022, 0.012, 0.1); pd.position.set(px, 0.08, -0.2); piano.add(pd) }
+  // o'rindiq
+  const bench = new THREE.Mesh(tr(new RoundedBoxGeometry(0.75, 0.08, 0.36, 3, 0.03)), tr(new THREE.MeshStandardMaterial({ color: 0x1b1418, roughness: 0.7 }))); bench.position.set(0, 0.5, 0.75); piano.add(bench)
+  for (const bx of [-0.32, 0.32]) for (const bz of [0.6, 0.9]) { const l = new THREE.Mesh(unit, black); l.scale.set(0.04, 0.46, 0.04); l.position.set(bx, 0.23, bz); piano.add(l) }
   piano.position.set(-3.6, 0, -14.6); piano.rotation.y = Math.PI * 0.62
   scene.add(piano); piano.updateMatrixWorld()
   const pcn = piano.localToWorld(new THREE.Vector3(0, 0, -0.9))
+  const pbn = piano.localToWorld(new THREE.Vector3(0, 0, 0.75)); obs.push({ x: pbn.x, z: pbn.z, r: 0.3, y0: 0, y1: 0.6 })
   obs.push({ x: pcn.x, z: pcn.z, r: 1.0, y0: 0, y1: 1.5 })
 
   // --- Yurak shaklidagi sharlar ---

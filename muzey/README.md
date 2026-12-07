@@ -60,6 +60,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
     tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
+- Teksturalar (`src/museum/textures.ts`): kod ichida yasaladigan PBR teksturalar — rang, relyef (normal map)
+  va yaltirash xaritasi: parket, terrasa taxtasi, marmar plitka, maysa, suvoq, tosh, mato. Devorlarda UV
+  o'lchamga moslanadi (tekstura cho'zilmaydi); muhit aksi (environment) metall va shishada ko'rinadi
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi
 - Saqlash va ulashish (`src/platform.ts`): Claude artifact hostida muzeylar `db` da
   (`museums/<egasi>/list/<id>`), rasm/videolar `assets` da saqlanadi. Havola: `#m-<egasi hex>-<id>`.

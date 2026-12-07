@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Mascot, Media, Theme } from '../media'
 import { makeAvatar, textSprite, type Avatar } from './avatars'
 import { addDecor } from './decor'
+import { pbr, envTexture } from './textures'
 import { buildMuseum, groundAt, insideAny, pushOut, CH, FH, type Mats, type Spot } from './building'
 import { makeArt, type Art } from './art'
 import { buildProposal, type World } from './proposal'
@@ -23,40 +24,16 @@ const PALETTE: Record<Theme, Pal> = {
   marry: { wall: 0xfff3f0, floor: ['#f6e8e2', '#ead5cc'], floorKind: 'marble', ceiling: true, ceil: 0xfffafa, frame: 0xe8c68e, metal: 0.5, bg: 0xffeef1, fog: [10, 40], amb: 1.2, ground: 0xf0c8cf, sign: '#c23249', signBg: '#fffafa', lamp: 0xfff0e8, lampI: 6, strip: 0xffffff, glow: false, skirt: 0xe8c68e },
 }
 
-function floorTexture(a: string, b: string, kind: Pal['floorKind'] = 'wood') {
-  const c = document.createElement('canvas')
-  c.width = 512; c.height = 512
-  const g = c.getContext('2d')!
-  if (kind !== 'wood') {
-    if (kind === 'marble') {
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { g.fillStyle = (x + y) % 2 ? b : a; g.fillRect(x * 128, y * 128, 128, 128) }
-      g.strokeStyle = 'rgba(255,255,255,.08)'
-      for (let k = 0; k < 30; k++) { g.beginPath(); g.moveTo(Math.random() * 512, Math.random() * 512); g.bezierCurveTo(Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512, Math.random() * 512); g.stroke() }
-    } else {
-      g.fillStyle = a; g.fillRect(0, 0, 512, 512)
-      for (let k = 0; k < 6000; k++) { g.fillStyle = Math.random() < 0.5 ? b : 'rgba(255,255,255,.12)'; g.fillRect(Math.random() * 512, Math.random() * 512, 2, 5 + Math.random() * 6) }
-    }
-    const t = new THREE.CanvasTexture(c)
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
-    return t
-  }
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 ? a : b
-    g.fillRect(0, i * 64, 512, 64)
-    g.fillStyle = 'rgba(0,0,0,.08)'
-    const off = (i * 173) % 512
-    g.fillRect(off, i * 64, 2, 64)
-    g.fillRect((off + 256) % 512, i * 64, 2, 64)
-    for (let k = 0; k < 40; k++) {
-      g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`
-      g.fillRect(Math.random() * 512, i * 64 + Math.random() * 64, 40 + Math.random() * 120, 1)
-    }
-  }
-  const t = new THREE.CanvasTexture(c)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
-  return t
+// Bo'rtma (fasetli) rasm ramkasi: teshikli to'rtburchak, qirralari silliqlangan
+function frameGeometry(pw: number, ph: number, b: number) {
+  const W = pw / 2 + b, H = ph / 2 + b, w = pw / 2, h = ph / 2
+  const sh = new THREE.Shape(); sh.moveTo(-W, -H); sh.lineTo(W, -H); sh.lineTo(W, H); sh.lineTo(-W, H); sh.lineTo(-W, -H)
+  const hole = new THREE.Path(); hole.moveTo(-w, -h); hole.lineTo(-w, h); hole.lineTo(w, h); hole.lineTo(w, -h); hole.lineTo(-w, -h)
+  sh.holes.push(hole)
+  const bv = Math.min(0.022, b * 0.35)
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: bv, bevelSegments: 3, curveSegments: 1 })
+  g.translate(0, 0, 0.02)
+  return g
 }
 
 function glowTexture() {
@@ -178,11 +155,16 @@ export function createMuseum(
   // Ko'p qavatli muzey binosi va uning rasmlari
     function museumWorld(): World {
     // --- Materiallar ---
-    const ftex = track(floorTexture(pal.floor[0], pal.floor[1], pal.floorKind))
+    const fl = track(pbr(pal.floorKind === 'grass' ? 'grass' : pal.floorKind === 'marble' ? 'marble' : 'wood', pal.floor[0], pal.floor[1]))
+    const wc = new THREE.Color(pal.wall), wl = '#' + wc.clone().offsetHSL(0, 0, 0.03).getHexString(), wd = '#' + wc.clone().offsetHSL(0, 0, -0.04).getHexString()
+    const pl = track(pbr('plaster', wl, wd, 256))
+    scene.environment = track(envTexture(pal.neon ? '#1a1c4a' : '#ffffff', '#' + new THREE.Color(pal.bg).getHexString(), '#' + new THREE.Color(pal.ground).getHexString(),
+      [{ u: 0.25, v: 0.15, r: 60, c: 'rgba(255,250,235,1)' }, { u: 0.75, v: 0.15, r: 60, c: 'rgba(255,250,235,1)' }, { u: 0.5, v: 0.05, r: 90, c: 'rgba(255,255,255,.9)' }]))
+    scene.environmentIntensity = 0.35
     const neon = (c: number, k: number) => (pal.neon ? { emissive: c, emissiveIntensity: k } : {})
     const mats: Mats = {
-      wall: track(new THREE.MeshStandardMaterial({ color: pal.wall, roughness: 0.95 })),
-      floor: track(new THREE.MeshStandardMaterial({ map: ftex, roughness: pal.floorKind === 'marble' ? 0.25 : pal.floorKind === 'grass' ? 1 : 0.6, metalness: 0.05 })),
+      wall: track(new THREE.MeshStandardMaterial({ map: pl.map, normalMap: pl.normalMap, roughnessMap: pl.roughnessMap, roughness: 1, normalScale: new THREE.Vector2(0.6, 0.6) })),
+      floor: track(new THREE.MeshStandardMaterial({ map: fl.map, normalMap: fl.normalMap, roughnessMap: fl.roughnessMap, roughness: pal.floorKind === 'grass' ? 1 : 0.9, metalness: 0 })),
       ceil: track(new THREE.MeshStandardMaterial({ color: pal.ceil, roughness: 1 })),
       skirt: track(new THREE.MeshStandardMaterial({ color: pal.skirt, metalness: pal.metal * 0.5, roughness: 0.5, ...neon(pal.skirt, 0.8) })),
       stair: track(new THREE.MeshStandardMaterial({ color: pal.floorKind === 'grass' ? 0xd8cfbf : new THREE.Color(pal.floor[0]).getHex(), roughness: 0.45 })),
@@ -242,6 +224,7 @@ export function createMuseum(
     const glowMat = glowTex ? track(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })) : null
     const lampBar = track(new THREE.MeshStandardMaterial({ color: 0xc9a14a, metalness: 0.8, roughness: 0.3 }))
     const unitBox = track(new THREE.BoxGeometry(1, 1, 1))
+    const matBoard = track(new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.95 }))
   
     for (const s of slots) {
       const ar = s.item ? s.item.w / s.item.h : s.art!.w / s.art!.h
@@ -250,11 +233,14 @@ export function createMuseum(
       const g = new THREE.Group()
       g.position.copy(s.pos); g.rotation.y = s.rotY
       const border = s.item ? 0.08 : 0.06
-      const frame = new THREE.Mesh(unitBox, frameMat)
-      frame.scale.set(pw + border * 2, ph + border * 2, 0.05); frame.position.z = 0.025; g.add(frame)
+      const frame = new THREE.Mesh(track(frameGeometry(pw, ph, border)), frameMat); g.add(frame)
+      if (s.item) {
+        // oq paspartu
+        const mt = new THREE.Mesh(unitBox, matBoard); mt.scale.set(pw + 0.05, ph + 0.05, 0.01); mt.position.z = 0.045; g.add(mt)
+      }
       const mat = track(new THREE.MeshBasicMaterial({ color: 0xdddddd }))
       const pic = new THREE.Mesh(track(new THREE.PlaneGeometry(pw, ph)), mat)
-      pic.position.z = 0.052; g.add(pic)
+      pic.position.z = 0.056; g.add(pic)
       // rasm chirog'i
       const bar = new THREE.Mesh(unitBox, lampBar)
       bar.scale.set(Math.min(pw * 0.5, 1.1), 0.045, 0.06); bar.position.set(0, ph / 2 + border + 0.16, 0.16); g.add(bar)

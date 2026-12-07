@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { boxUV } from './textures'
 
 // Ko'p qavatli muzey binosi: markazda atrium (qavatlar ochiq, balkonlar), zinapoya,
 // har qavatda ikki yon qanot va orqada katta zal. Shu yerda yuriladigan joylar
@@ -42,9 +43,19 @@ type Tr = <T extends { dispose: () => void }>(x: T) => T
 export function buildMuseum(scene: THREE.Scene, F: number, m: Mats, openRoof: boolean, track: Tr): Building {
   const solids: Box[] = [], cam: Box[] = [], regions: Region[] = [], spots: Spot[] = []
   const unit = track(new THREE.BoxGeometry(1, 1, 1))
+  // teksturali devorlar uchun o'lchamiga mos UV li geometriya (tekstura cho'zilmaydi)
+  const uvGeo = new Map<string, THREE.BufferGeometry>()
   const add = (b: Box, mat: THREE.Material) => {
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, d = b.z1 - b.z0
+    if (mat === m.wall) {
+      const k = `${w.toFixed(2)}|${h.toFixed(2)}|${d.toFixed(2)}`
+      let g = uvGeo.get(k); if (!g) { g = track(boxUV(w, h, d, 2.5)); uvGeo.set(k, g) }
+      const mesh = new THREE.Mesh(g, mat)
+      mesh.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)
+      scene.add(mesh); return mesh
+    }
     const mesh = new THREE.Mesh(unit, mat)
-    mesh.scale.set(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0)
+    mesh.scale.set(w, h, d)
     mesh.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2)
     scene.add(mesh); return mesh
   }
