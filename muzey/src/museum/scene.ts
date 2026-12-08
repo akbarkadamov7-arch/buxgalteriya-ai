@@ -282,7 +282,7 @@ export function createMuseum(
   const composer = new EffectComposer(renderer)
   composer.addPass(new RenderPass(scene, camera))
   const bloomCfg: Record<string, [number, number, number]> = {
-    marry: [0.6, 0.5, 0.9], dark: [0.55, 0.5, 0.75], space: [0.8, 0.6, 0.6], classic: [0.45, 0.5, 0.8],
+    marry: [0.3, 0.4, 0.95], dark: [0.55, 0.5, 0.75], space: [0.8, 0.6, 0.6], classic: [0.45, 0.5, 0.8],
     light: [0.22, 0.4, 0.92], rose: [0.22, 0.4, 0.92], garden: [0.18, 0.4, 0.94],
   }
   const [bs, br, bt] = bloomCfg[opts.theme] ?? [0.3, 0.4, 0.9]

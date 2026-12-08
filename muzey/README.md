@@ -52,10 +52,10 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   (fon: `src/museum/istanbul.ts` — suv, masjidlar, chiroqlari rang almashadigan ko‘prik, Galata minorasi,
   paromlar, chag‘alaylar; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
   hilpiraydigan turk bayrog'i (jami 3 ta: terrasada, Galata tepasida, tepalikda), hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
-  shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
-  va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
-  - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, yo‘lak chetidagi gullar egilib qaytadi,
-    polaroidlar tebranadi (boshqa mehmonlar ham ta’sir qiladi); oy va uchar yulduzlar
+  shamlar yo‘lagi, yo‘lak bo‘ylab oltin vazalarda yig‘ilgan guldastalar (atirgul, gipsofila, ko‘kat),
+  ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar va uzuk, gul arkasi ostida
+  molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
+  - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, polaroidlar tebranadi (boshqa mehmonlar ham ta’sir qiladi); oy va uchar yulduzlar
   - uzukka yaqinlashganda quticha ochiladi va savol chiqadi: “Ha” yoki qochib yuradigan “Yo‘q”;
     “Ha” dan keyin mushaklar (yumaloq va yurak shaklida), yurakcha konfetti; birga sayrda sherikda ham
   - musiqa (`src/museum/music.ts`): tayyor yozuv — Klod Debyussi, “Clair de lune” (1905), pianinoda
