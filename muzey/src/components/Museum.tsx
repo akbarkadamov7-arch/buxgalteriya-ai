@@ -205,7 +205,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
 
   if (!me) return <JoinDialog state={state} onJoin={setMe} onHome={onHome} />
 
-  const pill = 'rounded-full bg-white/90 px-4 py-2.5 text-sm font-bold text-ink shadow-lg backdrop-blur transition hover:bg-white'
+  const pill = 'shrink-0 rounded-full bg-white/90 px-3.5 py-2.5 text-sm font-bold text-ink shadow-lg backdrop-blur transition hover:bg-white'
   const status = duo === 'connecting' ? t('duo.connecting')
     : duo === 'off' ? (state.id ? t('duo.off') : null)
     : others.length ? t('duo.together', { names: others.map(o => o.name || '…').join(', ') }) : t('duo.alone')
@@ -218,14 +218,14 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
           <div className="text-center"><div className="float mb-4 text-5xl">🏛️</div>{t('museum.loading')}</div>
         </div>
       )}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap justify-between gap-2 p-3 pt-[max(.75rem,env(safe-area-inset-top))] sm:p-4">
-        <button className={`pointer-events-auto ${pill}`} onClick={canEdit ? onEdit : onHome}>{canEdit ? `✎ ${t('museum.edit')}` : `← ${t('load.home')}`}</button>
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between gap-2 p-3 pt-[max(.75rem,env(safe-area-inset-top))] sm:p-4">
+        <button className={`pointer-events-auto ${pill}`} onClick={canEdit ? onEdit : onHome}>{canEdit ? '✎' : '←'}<span className="hidden min-[380px]:inline"> {canEdit ? t('museum.edit') : t('load.home')}</span></button>
         <div className="flex gap-2">
           {marry && (
             <button className={`pointer-events-auto ${pill}`} onClick={() => setSound(s => !s)} aria-pressed={sound} aria-label={sound ? t('sound.off') : t('sound.on')} title={sound ? t('sound.off') : t('sound.on')}>{sound ? '♫' : '🔇'}</button>
           )}
           <button className={`pointer-events-auto ${pill}`} onClick={() => handle.current?.reset()} aria-label={t('museum.back')}>↺<span className="hidden sm:inline"> {t('museum.back')}</span></button>
-          <button className="pointer-events-auto rounded-full bg-rose px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-rose-dark" onClick={onShare}>♥ {t('museum.share')}</button>
+          <button className="pointer-events-auto shrink-0 rounded-full bg-rose px-4 py-2.5 text-sm font-bold text-white shadow-lg hover:bg-rose-dark" onClick={onShare} aria-label={t('museum.share')}>♥<span className="hidden min-[380px]:inline"> {t('museum.share')}</span></button>
         </div>
       </div>
 
@@ -246,13 +246,13 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       </div>
 
       {hint && ready && !chatOpen && (
-        <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-4 ${touch ? 'top-28' : 'bottom-24 sm:bottom-8'}`}>
-          <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (marry ? t('museum.hint_ring') : t('museum.hint_stairs'))}</p>
+        <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-4 ${touch ? 'bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+9.5rem)]' : 'bottom-24 sm:bottom-8'}`}>
+          <p className="max-w-md rounded-2xl bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (marry ? t('museum.hint_ring') : t('museum.hint_stairs'))}</p>
         </div>
       )}
 
       {ready && floor[1] > 1 && (
-        <div className="pointer-events-none absolute bottom-[calc(max(1.25rem,env(safe-area-inset-bottom))+8.75rem)] left-5 rounded-full bg-ink/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
+        <div className="pointer-events-none absolute bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4rem)] right-4 rounded-full bg-ink/70 px-3 py-1.5 text-xs font-bold text-white backdrop-blur">
           ▲ {t('museum.floor', { n: String(floor[0] + 1), total: String(floor[1]) })}
         </div>
       )}
