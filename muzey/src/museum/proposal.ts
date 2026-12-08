@@ -96,7 +96,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   scene.fog = new THREE.Fog(0x3f4463, 80, 420) // uzoqdagi shahar havoda xira tortadi
   const skyTex = tr(canvasTex(16, 1024, g => {
     const gr = g.createLinearGradient(0, 0, 0, 1024)
-    ;[[0.000, '#0e1636'], [0.153, '#233766'], [0.256, '#3f6298'], [0.293, '#4d73a7'], [0.331, '#5d749e'], [0.363, '#666686'], [0.384, '#8d8498'], [0.406, '#a88e8f'], [0.428, '#b07a70'], [0.450, '#c88a72'], [0.467, '#6a4a5a'], [0.489, '#2a2032'], [1.000, '#0c0918']]
+    ;[[0.000, '#0e1636'], [0.102, '#1f3462'], [0.194, '#4a72a8'], [0.230, '#5e76a2'], [0.256, '#60668c'], [0.288, '#726f8c'], [0.320, '#988b99'], [0.357, '#9e7978'], [0.390, '#a87868'], [0.428, '#c88a72'], [0.467, '#6a4a5a'], [0.489, '#2a2032'], [1.000, '#0c0918']]
       .forEach(([k, c]) => gr.addColorStop(k as number, c as string))
     g.fillStyle = gr; g.fillRect(0, 0, 16, 1024)
   }))

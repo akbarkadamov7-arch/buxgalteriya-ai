@@ -14,16 +14,16 @@ const SHORE_N = -44 // bizning qirg'oq (suv shu yerdan boshlanadi)
 
 // Orqa fondagi surat (bg/istanbul.jpg) o'lchamlari: kenglik/balandlik nisbati, qirg'oq chizig'i
 // (suv boshlanadigan qator) yuqoridan qancha pastda, surat qamrab olgan burchak
-const ASP = 2.628, HR = 0.879, SPAN = THREE.MathUtils.degToRad(120)
+const ASP = 2.049, HR = 0.879, SPAN = Math.PI // har bir nusxa yarim aylanani egallaydi
 const EYE = 1.8, DIP = THREE.MathUtils.degToRad(2.5) // ko'z balandligi; qirg'oq ufqdan biroz pastda
 const CZ = -12 // silindr markazi (terrasa o'rtasi)
+const FRONT = 0.36 // suratning qaysi joyi (Sulaymoniya masjidi) aynan oldinda, arka ortida turadi
 // radius shunday tanlanadi: suratning pastki qirrasi aynan suv sathiga tushadi
 const BR = (EYE - GY) / (Math.tan(DIP) + (1 - HR) * SPAN / ASP)
 // suratdagi yorug' joylar (u — chapdan o'ngga 0..1): suvdagi aksi uchun [u, kenglik, rang, shaffoflik]
 const GLOWS: [number, number, number, number][] = [
-  [0.06, 10, 0xffd9a0, 0.4], [0.17, 12, 0xfff0d0, 0.35], [0.24, 10, 0xffe0b0, 0.35], [0.37, 9, 0xffc070, 0.45],
-  [0.45, 6, 0xffd090, 0.3], [0.55, 10, 0xb080ff, 0.45], [0.61, 8, 0x9a8cff, 0.4], [0.69, 8, 0xe8f0ff, 0.3],
-  [0.8, 8, 0xfff0d8, 0.3], [0.93, 10, 0xe8f4ff, 0.3],
+  [0.1, 8, 0xfff0d0, 0.35], [0.19, 8, 0xffe0b0, 0.35], [0.36, 8, 0xffc070, 0.45], [0.46, 5, 0xffd090, 0.3],
+  [0.59, 8, 0xb080ff, 0.45], [0.67, 7, 0x9a8cff, 0.4], [0.77, 7, 0xe8f0ff, 0.3], [0.91, 7, 0xfff0d8, 0.3],
 ]
 export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3()
@@ -75,6 +75,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
       const w = 6 + Math.random() * 6, d = 7 + Math.random() * 3
       const cx = x + w / 2; x += w + 0.4 + (Math.random() < 0.15 ? 4 + Math.random() * 5 : 0) // ba'zan tor ko'cha
       if (Math.abs(cx) < 17 && z > -30 && z < 22) continue // terrasa binosining o'zi
+      if (Math.hypot(cx, z - CZ) > BR - 10) continue // surat ortida qolib ketmasin
       const fl = 4 + Math.floor(Math.random() * 4) - (z < SHORE_N + 20 ? 1 : 0), h = fl * 3.1
       const zz = z + (Math.random() - 0.5) * 1.5
       q.setFromAxisAngle(v3.set(0, 1, 0), rowTilt)
@@ -96,12 +97,12 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   road.scale.set(440, 0.2, 7); road.position.set(0, GY + 0.15, SHORE_N + 4.6); scene.add(road)
   type Lane = { z: number; y: number; v: number; col: number; n: number; size: number }
   const lanes: Lane[] = [
-    { z: SHORE_N + 3.4, y: GY + 0.9, v: 11, col: 0xfff2d0, n: 46, size: 1.0 }, // oq faralar
-    { z: SHORE_N + 5.8, y: GY + 0.9, v: -10, col: 0xff3b30, n: 46, size: 0.85 }, // qizil orqa chiroqlar
+    { z: SHORE_N + 3.4, y: GY + 0.9, v: 11, col: 0xfff2d0, n: 30, size: 1.0 }, // oq faralar
+    { z: SHORE_N + 5.8, y: GY + 0.9, v: -10, col: 0xff3b30, n: 30, size: 0.85 }, // qizil orqa chiroqlar
   ]
   for (const ln of lanes) {
     const xs = new Float32Array(ln.n), pos = new Float32Array(ln.n * 2 * 3)
-    for (let i = 0; i < ln.n; i++) xs[i] = -220 + Math.random() * 440
+    for (let i = 0; i < ln.n; i++) xs[i] = -140 + Math.random() * 280
     const g = tr(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
     const pts = new THREE.Points(g, tr(new THREE.PointsMaterial({ color: ln.col, size: ln.size, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
     pts.frustumCulled = false; scene.add(pts)
@@ -109,14 +110,14 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     up.push((_t, dt) => {
       for (let i = 0; i < ln.n; i++) {
         xs[i] += speed[i] * dt
-        if (xs[i] > 220) xs[i] -= 440; else if (xs[i] < -220) xs[i] += 440
+        if (xs[i] > 140) xs[i] -= 280; else if (xs[i] < -140) xs[i] += 280
         pos.set([xs[i] - 0.7, ln.y, ln.z, xs[i] + 0.7, ln.y, ln.z], i * 6) // har mashinada ikki chiroq
       }
       g.attributes.position.needsUpdate = true
     })
   }
   const lampPts: THREE.Vector3[] = []
-  for (let x = -216; x <= 216; x += 14) lampPts.push(new THREE.Vector3(x, GY + 5.5, SHORE_N + 1.6))
+  for (let x = -140; x <= 140; x += 14) lampPts.push(new THREE.Vector3(x, GY + 5.5, SHORE_N + 1.6))
   scene.add(new THREE.Points(tr(new THREE.BufferGeometry().setFromPoints(lampPts)), tr(new THREE.PointsMaterial({ color: 0xffc777, size: 2.2, map: dot, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }))))
 
   // --- Galata minorasi (o'ng tomonda) ---
@@ -152,47 +153,21 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     w.scale.set(0.5, 1.4, 0.2); w.position.set(Math.cos(a) * 4.5, 12 + k * 9, Math.sin(a) * 4.5); w.rotation.y = -a + Math.PI / 2; galata.add(w)
   }
 
-  // --- Narigi qirg'oq: haqiqiy surat (Oltin Shox, Sulaymoniya masjidi, kechki shafaq) ---
-  // Surat terrasa atrofidagi katta silindr bo'lagiga yopishtiriladi: ufq chizig'i ko'z
-  // balandligida, pastki qirrasi suv sathiga tegib turadi, tepasi va yon tomonlari osmonga
-  // asta singib ketadi. Surat muallifi: Diego Delso, CC BY-SA 4.0 (README'ga qarang).
+  // --- Atrofdagi shahar: haqiqiy surat (Oltin Shox, Sulaymoniya masjidi, kechki shafaq) ---
+  // Surat terrasani to'liq o'rab turgan silindrga yopishtiriladi: oldinda (−z) asl surat,
+  // orqada uning ko'zgudagi aksi — shunda hech qayerda chok yo'q. Ufq chizig'i ko'z
+  // balandligida, pastki qirrasi suv sathiga tegadi, tepasi osmonga asta singib ketadi.
+  // Surat muallifi: Diego Delso, CC BY-SA 4.0 (README'ga qarang).
   {
     const H = BR * SPAN / ASP, top = EYE - BR * Math.tan(DIP) + HR * H
-    const cylG = tr(new THREE.CylinderGeometry(BR, BR, H, 120, 1, true, Math.PI - SPAN / 2, SPAN))
+    const cylG = tr(new THREE.CylinderGeometry(BR, BR, H, 160, 1, true, Math.PI / 2, Math.PI * 2))
     const tex = tr(new THREE.TextureLoader().load(new URL('bg/istanbul.jpg', document.baseURI).href))
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4
-    tex.repeat.x = -1; tex.offset.x = 1 // silindrning ichidan qaralganda ko'zgu bo'lmasin
-    const alpha = tr(alphaFade())
-    const photo = new THREE.Mesh(cylG, tr(new THREE.MeshBasicMaterial({ map: tex, alphaMap: alpha, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false })))
+    tex.wrapS = THREE.MirroredRepeatWrapping
+    tex.repeat.x = -2; tex.offset.x = FRONT + 0.5 // ichidan qaralganda ko'zgu bo'lmasin; oldinda — masjid
+    const photo = new THREE.Mesh(cylG, tr(new THREE.MeshBasicMaterial({ map: tex, alphaMap: tr(alphaFade()), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false })))
     photo.position.set(0, top - H / 2, CZ); photo.renderOrder = 0; scene.add(photo)
   }
-  // suratdan tashqaridagi yon tomonlar: qorong'i tepaliklar va uy chiroqlari
-  const sideH = (a: number, r: number) => {
-    const k = Math.min(1, (r - 190) / 40)
-    return GY + 1 + k * (30 + Math.sin(a * 7.3) * 7 + Math.sin(a * 17 + 1) * 3)
-  }
-  const hillM = tr(new THREE.MeshStandardMaterial({ color: 0x241b28, roughness: 1 }))
-  const LN = 2600, lp = new Float32Array(LN * 3), lc = new Float32Array(LN * 3)
-  const lcols = [0xffd58a, 0xffb46b, 0xfff1d6, 0xffc890].map(c => new THREE.Color(c))
-  const a0 = SPAN / 2 - 0.1, a1 = 2.75
-  for (const sd of [-1, 1]) {
-    const hg = tr(new THREE.PlaneGeometry(1, 1, 60, 8)), pa = hg.attributes.position
-    for (let i = 0; i < pa.count; i++) {
-      const a = a0 + (pa.getX(i) + 0.5) * (a1 - a0), r = 190 + (pa.getY(i) + 0.5) * 60
-      pa.setXYZ(i, sd * Math.sin(a) * r, sideH(a, r), CZ - Math.cos(a) * r)
-    }
-    if (sd < 0) hg.index!.array.reverse()
-    hg.computeVertexNormals()
-    scene.add(new THREE.Mesh(hg, hillM))
-  }
-  for (let i = 0; i < LN; i++) {
-    const sd = i % 2 ? 1 : -1, a = a0 + 0.05 + Math.random() * (a1 - a0 - 0.05), r = 192 + Math.random() * 55
-    lp.set([sd * Math.sin(a) * r, sideH(a, r) + 0.4 + Math.random() * 1.5, CZ - Math.cos(a) * r], i * 3)
-    const c = lcols[i % 4]; lc.set([c.r, c.g, c.b], i * 3)
-  }
-  const lg = tr(new THREE.BufferGeometry())
-  lg.setAttribute('position', new THREE.BufferAttribute(lp, 3)); lg.setAttribute('color', new THREE.BufferAttribute(lc, 3))
-  scene.add(new THREE.Points(lg, tr(new THREE.PointsMaterial({ size: 1.4, vertexColors: true, map: dot, transparent: true, depthWrite: false }))))
 
   const cyl = tr(new THREE.CylinderGeometry(1, 1, 1, 16))
 
@@ -210,7 +185,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   for (const [u, w, col, op] of GLOWS) {
     const m = tr(new THREE.MeshBasicMaterial({ map: streakTex, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, color: col }))
     streakMs.push(m)
-    const a = (u - 0.5) * SPAN, r = BR - 4
+    const a = (u - FRONT) * SPAN, r = BR - 4
     streak(m, Math.sin(a) * r, CZ - Math.cos(a) * r, w, 150)
   }
   up.push(t => streakMs.forEach((m, i) => { m.opacity = GLOWS[i][3] * (0.85 + Math.sin(t * 1.7 + i) * 0.15) }))
@@ -276,14 +251,14 @@ function facadeTextures() {
   const tex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
   return { map: tex(c1), lit: tex(c2) }
 }
-// suratning shaffoflik niqobi: tepasi osmonga, yonlari tepaliklarga, pasti suvga asta o'tadi
+// suratning shaffoflik niqobi: tepasi osmonga, pasti suvga asta o'tadi
 function alphaFade() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256
   const g = c.getContext('2d')!, img = g.createImageData(256, 256)
   const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const u = x / 255, v = y / 255
-    const k = ss(0, 0.3, v) * ss(1, 0.95, v) * ss(0, 0.1, u) * ss(1, 0.9, u) * 255
+    const v = y / 255
+    const k = ss(0, 0.3, v) * ss(1, 0.95, v) * 255
     const i = (y * 256 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = k; img.data[i + 3] = 255
   }
   g.putImageData(img, 0, 0)
