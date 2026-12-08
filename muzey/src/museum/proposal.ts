@@ -93,23 +93,15 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
 
   // --- Osmon: quyosh endi botgan payt — tepasi to'q ko'k, ufqda iliq shafaq, bulutlar, kam yulduz ---
   scene.background = new THREE.Color(0x141a3c)
-  scene.fog = new THREE.Fog(0x6a4c72, 60, 290) // uzoqdagi shahar havoda xira tortadi
+  scene.fog = new THREE.Fog(0x3f4463, 80, 420) // uzoqdagi shahar havoda xira tortadi
   const skyTex = tr(canvasTex(16, 1024, g => {
     const gr = g.createLinearGradient(0, 0, 0, 1024)
-    ;[[0, '#090e2a'], [0.2, '#18214c'], [0.33, '#353a70'], [0.41, '#6c4c82'], [0.445, '#b8667e'], [0.465, '#ec8f6c'], [0.48, '#ffb877'], [0.49, '#ffcf8c'], [0.5, '#f0a070'], [0.53, '#4a3050'], [0.6, '#1d1430'], [1, '#0c0918']]
+    ;[[0.000, '#0e1636'], [0.153, '#233766'], [0.256, '#3f6298'], [0.293, '#4d73a7'], [0.331, '#5d749e'], [0.363, '#666686'], [0.384, '#8d8498'], [0.406, '#a88e8f'], [0.428, '#b07a70'], [0.450, '#c88a72'], [0.467, '#6a4a5a'], [0.489, '#2a2032'], [1.000, '#0c0918']]
       .forEach(([k, c]) => gr.addColorStop(k as number, c as string))
     g.fillStyle = gr; g.fillRect(0, 0, 16, 1024)
   }))
   const sky = new THREE.Mesh(tr(new THREE.SphereGeometry(160, 48, 32)), tr(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })))
   sky.position.y = -12; sky.renderOrder = -3; scene.add(sky)
-  // quyosh botgan tomondagi yorug'lik (ufq ortida)
-  const glowTex = tr(canvasTex(256, 128, g => {
-    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
-    gr.addColorStop(0, 'rgba(255,214,150,.95)'); gr.addColorStop(0.25, 'rgba(255,170,110,.55)'); gr.addColorStop(0.6, 'rgba(240,120,110,.18)'); gr.addColorStop(1, 'rgba(240,120,110,0)')
-    g.fillStyle = gr; g.fillRect(0, 0, 256, 128)
-  }))
-  const sunGlow = new THREE.Mesh(tr(new THREE.PlaneGeometry(220, 70)), tr(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })))
-  sunGlow.position.set(35, -11, -150); sunGlow.renderOrder = -2; scene.add(sunGlow)
   // bulutlar: ostidan shafaq bilan yoritilgan, sekin suzadi
   const cloudTex = tr(cloudTexture())
   const clouds = new THREE.Mesh(tr(new THREE.SphereGeometry(150, 64, 12, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.21)),
