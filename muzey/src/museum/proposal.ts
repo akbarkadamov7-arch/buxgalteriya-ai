@@ -91,25 +91,42 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const up: ((t: number, dt: number, p: THREE.Vector3, others: THREE.Vector3[]) => void)[] = []
   const obs: Circle[] = []
 
-  // --- Osmon: quyosh botayotgan payt, yulduzlar, pastda shahar chiroqlari ---
-  scene.background = new THREE.Color(0x1a1236)
-  scene.fog = new THREE.Fog(0x4a2a5e, 80, 280)
-  const skyTex = tr(canvasTex(16, 512, g => {
-    const gr = g.createLinearGradient(0, 0, 0, 512)
-    ;[[0, '#0f0b2e'], [0.28, '#2c1d5c'], [0.4, '#6b3378'], [0.47, '#d9667a'], [0.5, '#ffb070'], [0.515, '#5a2f56'], [0.6, '#1d1430'], [1, '#0c0918']]
+  // --- Osmon: quyosh endi botgan payt — tepasi to'q ko'k, ufqda iliq shafaq, bulutlar, kam yulduz ---
+  scene.background = new THREE.Color(0x141a3c)
+  scene.fog = new THREE.Fog(0x6a4c72, 60, 290) // uzoqdagi shahar havoda xira tortadi
+  const skyTex = tr(canvasTex(16, 1024, g => {
+    const gr = g.createLinearGradient(0, 0, 0, 1024)
+    ;[[0, '#090e2a'], [0.2, '#18214c'], [0.33, '#353a70'], [0.41, '#6c4c82'], [0.445, '#b8667e'], [0.465, '#ec8f6c'], [0.48, '#ffb877'], [0.49, '#ffcf8c'], [0.5, '#f0a070'], [0.53, '#4a3050'], [0.6, '#1d1430'], [1, '#0c0918']]
       .forEach(([k, c]) => gr.addColorStop(k as number, c as string))
-    g.fillStyle = gr; g.fillRect(0, 0, 16, 512)
+    g.fillStyle = gr; g.fillRect(0, 0, 16, 1024)
   }))
-  const sky = new THREE.Mesh(tr(new THREE.SphereGeometry(160, 32, 24)), tr(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })))
-  sky.position.y = -12; sky.renderOrder = -1; scene.add(sky)
+  const sky = new THREE.Mesh(tr(new THREE.SphereGeometry(160, 48, 32)), tr(new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })))
+  sky.position.y = -12; sky.renderOrder = -3; scene.add(sky)
+  // quyosh botgan tomondagi yorug'lik (ufq ortida)
+  const glowTex = tr(canvasTex(256, 128, g => {
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    gr.addColorStop(0, 'rgba(255,214,150,.95)'); gr.addColorStop(0.25, 'rgba(255,170,110,.55)'); gr.addColorStop(0.6, 'rgba(240,120,110,.18)'); gr.addColorStop(1, 'rgba(240,120,110,0)')
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 128)
+  }))
+  const sunGlow = new THREE.Mesh(tr(new THREE.PlaneGeometry(220, 70)), tr(new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })))
+  sunGlow.position.set(35, -11, -150); sunGlow.renderOrder = -2; scene.add(sunGlow)
+  // bulutlar: ostidan shafaq bilan yoritilgan, sekin suzadi
+  const cloudTex = tr(cloudTexture())
+  const clouds = new THREE.Mesh(tr(new THREE.SphereGeometry(150, 64, 12, 0, Math.PI * 2, Math.PI * 0.3, Math.PI * 0.21)),
+    tr(new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false })))
+  clouds.position.y = -6; clouds.renderOrder = -1; scene.add(clouds)
+  up.push((_t, dt) => { clouds.rotation.y += dt * 0.004 })
 
-  const starN = 700, sp = new Float32Array(starN * 3)
+  // yulduzlar: faqat osmonning yuqori qismida, ufqqa yaqinlashgan sari xiralashadi
+  const starN = 380, sp = new Float32Array(starN * 3), sc = new Float32Array(starN * 3)
   for (let i = 0; i < starN; i++) {
-    const v = new THREE.Vector3().randomDirection(); v.y = Math.abs(v.y) * 0.9 + 0.12
-    v.normalize().multiplyScalar(140); sp.set([v.x, v.y - 12, v.z], i * 3)
+    const v = new THREE.Vector3().randomDirection(); v.y = 0.35 + Math.abs(v.y) * 0.65
+    v.normalize(); const b = Math.min(1, (v.y - 0.3) * 1.6) * (0.4 + Math.random() * 0.6)
+    v.multiplyScalar(140); sp.set([v.x, v.y - 12, v.z], i * 3); sc.set([b, b, b * 1.05], i * 3)
   }
-  const starG = tr(new THREE.BufferGeometry()); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3))
-  const stars = new THREE.Points(starG, tr(new THREE.PointsMaterial({ color: 0xffffff, size: 0.9, map: roundDot(), transparent: true, depthWrite: false, fog: false })))
+  const starG = tr(new THREE.BufferGeometry()); starG.setAttribute('position', new THREE.BufferAttribute(sp, 3)); starG.setAttribute('color', new THREE.BufferAttribute(sc, 3))
+  const stars = new THREE.Points(starG, tr(new THREE.PointsMaterial({ size: 0.7, vertexColors: true, map: roundDot(), transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })))
+  stars.renderOrder = -2
   scene.add(stars)
 
   // Istanbul: Bosfor, masjidlar, ko'prik, Galata minorasi
@@ -255,7 +272,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   scene.add(pool)
 
   // polda gulbarglar: yo'lak bo'ylab va yurak ichida — yurganda oyoq ostidan uchib tarqaladi
-  const petalN = 380
+  const petalN = 1100
   const petals = new THREE.InstancedMesh(tr(petalGeometry()), tr(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide })), petalN)
   petals.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   const pc = [0xf2b0ac, 0xfffaf3, 0xf7cfd3, 0xe8928f, 0xffffff].map(c => new THREE.Color(c))
@@ -269,10 +286,10 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   }
   for (let i = 0; i < petalN; i++) {
     let x: number, z: number
-    if (i < 200) { x = (Math.random() - 0.5) * 1.8; z = -2 - Math.random() * (-(HEART_Z + 1.2) - 2) }
+    if (i < 800) { x = (Math.random() - 0.5) * 2.1; z = -2 - Math.random() * (-(HEART_Z + 1.2) - 2) }
     else { const t = Math.random() * Math.PI * 2, k = 0.08 * Math.sqrt(Math.random()); const p = heartPt(t, k); x = p.x; z = p.z }
     P_.set([x, 0.006 + Math.random() * 0.004, z], i * 3)
-    ROT[i] = Math.random() * 6.28; TILT[i] = (Math.random() - 0.5) * 0.3; SC[i] = 0.8 + Math.random() * 0.6
+    ROT[i] = Math.random() * 6.28; TILT[i] = (Math.random() - 0.5) * 0.3; SC[i] = 1.05 + Math.random() * 0.7
     setPetal(i); petals.setColorAt(i, pc[i % pc.length])
   }
   scene.add(petals)
@@ -285,17 +302,17 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
       for (const m of movers) {
         if (m.vx * m.vx + m.vz * m.vz < 0.09) continue
         const dx = P_[ix] - m.x, dz = P_[ix + 2] - m.z, d2 = dx * dx + dz * dz
-        if (d2 > 0.42 * 0.42) continue
-        const d = Math.sqrt(d2) || 0.01, f = 1 - d / 0.42
-        V_[ix] += (dx / d * 2.6 + m.vx * 0.9) * f * dt * 9
-        V_[ix + 2] += (dz / d * 2.6 + m.vz * 0.9) * f * dt * 9
-        if (P_[ix + 1] < 0.03) V_[ix + 1] += (0.8 + Math.random() * 1.2) * f * dt * 10
+        if (d2 > 0.62 * 0.62) continue
+        const d = Math.sqrt(d2) || 0.01, f = 1 - d / 0.62
+        V_[ix] += (dx / d * 3.2 + m.vx * 1.1) * f * dt * 10
+        V_[ix + 2] += (dz / d * 3.2 + m.vz * 1.1) * f * dt * 10
+        if (P_[ix + 1] < 0.05) V_[ix + 1] += (1.4 + Math.random() * 2) * f * dt * 12
         SPIN[i] = (Math.random() - 0.5) * 14
         awake[i] = 1
       }
       if (!awake[i]) continue
       changed = true
-      V_[ix + 1] -= 3.2 * dt
+      V_[ix + 1] -= 2.6 * dt // havoda biroz suzib tushadi
       const ground = P_[ix + 1] <= 0.007
       const drag = Math.exp(-dt * (ground ? 7 : 1.6))
       V_[ix] *= drag; V_[ix + 2] *= drag
@@ -626,12 +643,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   let party = -1, nextBurst = 0, confT = 0
   const player0 = new THREE.Vector3()
   function celebrate() {
-    party = 0; nextBurst = 0; confT = 12
-    conf.visible = true
-    for (let i = 0; i < confN; i++) {
-      cP.set([player0.x + (Math.random() - 0.5) * 9, 3 + Math.random() * 6, player0.z + (Math.random() - 0.5) * 9], i * 3)
-      cV[i] = 0.5 + Math.random() * 0.6; cR[i * 2] = Math.random() * 6; cR[i * 2 + 1] = (Math.random() - 0.5) * 5
-    }
+    party = 0; nextBurst = 0 // yurakcha konfetti yo'q (polda qotib qolardi)
   }
 
   // uzuk yonida: qutini ochish va savol
@@ -731,4 +743,37 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
     celebrate,
     dispose: () => {},
   }
+}
+
+// Bulut teksturasi: ko'p qavatli shovqin (fBm); pastki qismi shafaqdan iliq, yuqorisi sovuq kulrang-ko'k
+function cloudTexture() {
+  const W = 1024, H = 192, c = document.createElement('canvas'); c.width = W; c.height = H
+  const g = c.getContext('2d')!, img = g.createImageData(W, H), d = img.data
+  const P = 64, grid = new Float32Array(P * P).map(() => Math.random())
+  const at = (x: number, y: number, px: number) => grid[((y % P) + P) % P * P + (((x % px) + px) % px) % P]
+  const sm = (t: number) => t * t * (3 - 2 * t)
+  const noise = (x: number, y: number, px: number) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi)
+    const a = at(xi, yi, px), b = at(xi + 1, yi, px), cc = at(xi, yi + 1, px), dd = at(xi + 1, yi + 1, px)
+    return a + (b - a) * xf + (cc - a) * yf + (a - b - cc + dd) * xf * yf
+  }
+  const warm = [255, 168, 132], mid = [214, 126, 150], cool = [92, 86, 132], dark = [58, 46, 82]
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    // x yo'nalishda cho'zilgan bulutlar; x bo'yicha davriy shovqin (chok ko'rinmasin)
+    const u = x / W * 16, v = y / H * 5
+    let n = 0, amp = 0.55, f = 1
+    for (let o = 0; o < 5; o++) { n += noise(u * f, v * f * 1.6 + o * 7, 16 * f) * amp; f *= 2; amp *= 0.5 }
+    const h = y / H // 0 — tepa, 1 — ufq
+    const edge = Math.min(1, h / 0.25) * Math.min(1, (1 - h) / 0.12)
+    const a = Math.max(0, Math.min(1, (n - 0.5) / 0.22)) * edge
+    const lit = Math.pow(h, 1.4)
+    const base = lit > 0.5 ? mid.map((m, i) => m + (warm[i] - m) * (lit - 0.5) * 2) : cool.map((m, i) => m + (mid[i] - m) * lit * 2)
+    const sh = Math.max(0, Math.min(1, (n - 0.62) / 0.25)) * 0.45 // qalin joyi biroz to'qroq
+    const k = (y * W + x) * 4
+    for (let i = 0; i < 3; i++) d[k + i] = base[i] * (1 - sh) + dark[i] * sh
+    d[k + 3] = a * 235
+  }
+  g.putImageData(img, 0, 0)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping
+  return t
 }

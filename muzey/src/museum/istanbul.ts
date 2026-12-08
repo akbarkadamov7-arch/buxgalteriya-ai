@@ -52,27 +52,68 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const quay = new THREE.Mesh(unit, tr(new THREE.MeshStandardMaterial({ color: 0x4a3e48, roughness: 0.9 })))
   quay.scale.set(420, 1.2, 2); quay.position.set(0, GY + 0.4, SHORE_N); scene.add(quay)
 
-  const winTex = tr(canvasWin())
-  const houseM = tr(new THREE.MeshStandardMaterial({ map: winTex, emissiveMap: winTex, emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.9, color: 0x6a5a62 }))
-  const roofM = tr(new THREE.MeshStandardMaterial({ color: 0x8a3a2a, roughness: 0.8 }))
+  // shaharcha: qirg'oqqa parallel ko'chalar bo'ylab zich uylar (4–7 qavat), och rangli devorlar,
+  // derazalar (bir qismi yonib turadi), cherepitsa yoki tekis tomlar
+  const fac = facadeTextures()
+  const houseM = tr(new THREE.MeshStandardMaterial({ map: tr(fac.map), emissiveMap: tr(fac.lit), emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.92 }))
+  const roofM = tr(new THREE.MeshStandardMaterial({ color: 0x9a4a34, roughness: 0.85 }))
+  const flatM = tr(new THREE.MeshStandardMaterial({ color: 0x5a4c56, roughness: 0.95 }))
   const roofG = tr(new THREE.ConeGeometry(0.72, 1, 4)); roofG.rotateY(Math.PI / 4)
-  const N = 170
-  const houses = new THREE.InstancedMesh(unit, houseM, N), roofs = new THREE.InstancedMesh(roofG, roofM, N)
-  let n = 0
-  for (let tries = 0; n < N && tries < 2000; tries++) {
-    const x = (Math.random() - 0.5) * 240, z = SHORE_N + 4 + Math.random() * 110
-    if (Math.abs(x) < 16 && z > -30 && z < 20) continue // terrasa binosining o'zi
-    const w = 6 + Math.random() * 8, d = 6 + Math.random() * 8
-    const h = 8 + Math.random() * (z < -20 ? 14 : 24)
-    q.setFromAxisAngle(v3.set(0, 1, 0), (Math.random() - 0.5) * 0.3)
-    m4.compose(v3.set(x, GY + h / 2, z), q, s3.set(w, h, d)); houses.setMatrixAt(n, m4)
-    m4.compose(v3.set(x, GY + h + 1.2, z), q, s3.set(w, 2.4, d)); roofs.setMatrixAt(n, m4)
-    n++
+  const wallCols = ['#efe2cc', '#e6cca8', '#dba88a', '#f2dccb', '#cbb9a6', '#e8c89c', '#d9b2a2', '#c4c9bf', '#f4ece0', '#d7a27c'].map(c => new THREE.Color(c))
+  const N = 520
+  const houses = new THREE.InstancedMesh(unit, houseM, N), roofs = new THREE.InstancedMesh(roofG, roofM, N), flats = new THREE.InstancedMesh(unit, flatM, N)
+  let n = 0, nr = 0, nf = 0
+  for (let z = SHORE_N + 9; z < SHORE_N + 120 && n < N; z += 11 + Math.random() * 3) {
+    const rowTilt = (Math.random() - 0.5) * 0.04
+    for (let x = -220 + Math.random() * 6; x < 220 && n < N;) {
+      const w = 6 + Math.random() * 6, d = 7 + Math.random() * 3
+      const cx = x + w / 2; x += w + 0.4 + (Math.random() < 0.15 ? 4 + Math.random() * 5 : 0) // ba'zan tor ko'cha
+      if (Math.abs(cx) < 17 && z > -30 && z < 22) continue // terrasa binosining o'zi
+      const fl = 4 + Math.floor(Math.random() * 4) - (z < SHORE_N + 20 ? 1 : 0), h = fl * 3.1
+      const zz = z + (Math.random() - 0.5) * 1.5
+      q.setFromAxisAngle(v3.set(0, 1, 0), rowTilt)
+      m4.compose(v3.set(cx, GY + h / 2, zz), q, s3.set(w, h, d)); houses.setMatrixAt(n, m4)
+      houses.setColorAt(n, wallCols[Math.floor(Math.random() * wallCols.length)])
+      if (Math.random() < 0.62) { m4.compose(v3.set(cx, GY + h + 0.8, zz), q, s3.set(w * 1.02, 1.6, d * 1.02)); roofs.setMatrixAt(nr++, m4) }
+      else { m4.compose(v3.set(cx, GY + h + 0.25, zz), q, s3.set(w + 0.2, 0.5, d + 0.2)); flats.setMatrixAt(nf++, m4) }
+      n++
+    }
   }
-  houses.count = roofs.count = n
-  scene.add(houses, roofs)
+  houses.count = n; roofs.count = nr; flats.count = nf
+  scene.add(houses, roofs, flats)
   // terrasa turgan binoning o'zi
-  const own = new THREE.Mesh(unit, houseM); own.scale.set(14.5, 34, 26.5); own.position.set(0, GY / 2 - 0.62, -12); scene.add(own)
+  const ownM = tr(new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.lit, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.92, color: 0xe9dcc8 }))
+  const own = new THREE.Mesh(unit, ownM); own.scale.set(14.5, 34, 26.5); own.position.set(0, GY / 2 - 0.62, -12); scene.add(own)
+
+  // --- Qirg'oq yo'li: harakatlanayotgan mashina chiroqlari va ko'cha fonarlari ---
+  const road = new THREE.Mesh(unit, tr(new THREE.MeshStandardMaterial({ color: 0x2a2630, roughness: 0.9 })))
+  road.scale.set(440, 0.2, 7); road.position.set(0, GY + 0.15, SHORE_N + 4.6); scene.add(road)
+  type Lane = { z: number; y: number; v: number; col: number; n: number; size: number }
+  const lanes: Lane[] = [
+    { z: SHORE_N + 3.4, y: GY + 0.9, v: 11, col: 0xfff2d0, n: 46, size: 1.0 }, // oq faralar
+    { z: SHORE_N + 5.8, y: GY + 0.9, v: -10, col: 0xff3b30, n: 46, size: 0.85 }, // qizil orqa chiroqlar
+    { z: SHORE_F - 2, y: GY + 1.6, v: 8, col: 0xfff2d0, n: 40, size: 0.75 }, // narigi qirg'oq
+    { z: SHORE_F - 4, y: GY + 1.6, v: -8, col: 0xff4a3a, n: 40, size: 0.65 },
+  ]
+  for (const ln of lanes) {
+    const xs = new Float32Array(ln.n), pos = new Float32Array(ln.n * 2 * 3)
+    for (let i = 0; i < ln.n; i++) xs[i] = -220 + Math.random() * 440
+    const g = tr(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    const pts = new THREE.Points(g, tr(new THREE.PointsMaterial({ color: ln.col, size: ln.size, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+    pts.frustumCulled = false; scene.add(pts)
+    const speed = Float32Array.from({ length: ln.n }, () => ln.v * (0.8 + Math.random() * 0.4))
+    up.push((_t, dt) => {
+      for (let i = 0; i < ln.n; i++) {
+        xs[i] += speed[i] * dt
+        if (xs[i] > 220) xs[i] -= 440; else if (xs[i] < -220) xs[i] += 440
+        pos.set([xs[i] - 0.7, ln.y, ln.z, xs[i] + 0.7, ln.y, ln.z], i * 6) // har mashinada ikki chiroq
+      }
+      g.attributes.position.needsUpdate = true
+    })
+  }
+  const lampPts: THREE.Vector3[] = []
+  for (let x = -216; x <= 216; x += 14) lampPts.push(new THREE.Vector3(x, GY + 5.5, SHORE_N + 1.6))
+  scene.add(new THREE.Points(tr(new THREE.BufferGeometry().setFromPoints(lampPts)), tr(new THREE.PointsMaterial({ color: 0xffc777, size: 2.2, map: dot, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }))))
 
   // --- Galata minorasi (o'ng tomonda) ---
   const stone = tr(pbr('stone', '#d8c6a8', '#a8957a', 256))
@@ -109,7 +150,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   for (let i = 0; i < LN; i++) {
     let x: number, z: number, y: number
     if (i < 1500) { x = (Math.random() - 0.5) * 300; z = SHORE_F - 1 - Math.random() * 50; y = hill(x, z) + 0.4 + Math.random() * 1.5 }
-    else { x = (Math.random() - 0.5) * 260; z = SHORE_N + 2 + Math.random() * 100; y = GY + 2 + Math.random() * 14 }
+    else { x = (Math.random() - 0.5) * 300; z = SHORE_F - 1 - Math.random() * 6; y = GY + 1.5 + Math.random() * 4 } // narigi qirg'oq bo'yi
     lp.set([x, y, z], i * 3); const c = lcols[i % 4]; lc.set([c.r, c.g, c.b], i * 3)
   }
   const lg = tr(new THREE.BufferGeometry())
@@ -291,15 +332,28 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   return { update: (t: number, dt: number) => up.forEach(u => u(t, dt)) }
 }
 
-function canvasWin() {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 128
-  const g = c.getContext('2d')!
-  g.fillStyle = '#000'; g.fillRect(0, 0, 64, 128)
-  for (let y = 6; y < 128; y += 12) for (let x = 5; x < 64; x += 10) if (Math.random() < 0.42) {
-    g.fillStyle = ['#ffcf7a', '#ffe2b0', '#ffb060'][Math.floor(Math.random() * 3)]; g.fillRect(x, y, 5, 7)
+// Uy devori: 4 ustun × 6 qavat derazalar. map — devor (oq, instanceColor bilan bo'yaladi) va
+// qorong'i oynalar; lit — faqat yonib turgan derazalar (emissiveMap)
+function facadeTextures() {
+  const W = 128, H = 192
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')!] as const }
+  const [c1, g1] = mk(), [c2, g2] = mk()
+  g1.fillStyle = '#ffffff'; g1.fillRect(0, 0, W, H)
+  g1.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 0; y < H; y += 32) g1.fillRect(0, y + 29, W, 3) // qavat chiziqlari
+  g2.fillStyle = '#000'; g2.fillRect(0, 0, W, H)
+  const lit = ['#ffd38a', '#ffe6bc', '#ffbf70', '#fff0d8']
+  for (let row = 0; row < 6; row++) for (let col = 0; col < 4; col++) {
+    const x = 9 + col * 30, y = 7 + row * 32, w = 15, h = 20
+    g1.fillStyle = '#5c5560'; g1.fillRect(x - 2, y - 2, w + 4, h + 4) // rom
+    g1.fillStyle = '#2d2c3a'; g1.fillRect(x, y, w, h)
+    if (Math.random() < 0.38) {
+      g2.fillStyle = lit[Math.floor(Math.random() * lit.length)]; g2.globalAlpha = 0.55 + Math.random() * 0.45; g2.fillRect(x, y, w, h)
+      if (Math.random() < 0.5) { g2.fillStyle = '#000'; g2.globalAlpha = 0.5; g2.fillRect(x, y, w, h * 0.35) } // parda
+      g2.globalAlpha = 1
+    }
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping
-  return t
+  const tex = (c: HTMLCanvasElement) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t }
+  return { map: tex(c1), lit: tex(c2) }
 }
 function canvasStreak() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256

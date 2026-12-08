@@ -49,8 +49,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   kapalaklar; Kosmos — yulduzlar, sayyoralar; Marry me — atirgul arkasi, o‘zingiz yozgan katta
   yozuv, royal, sharlar va oxirgi xonada yog‘adigan gulbarglar
 - "Marry me" (`src/museum/proposal.ts`) — muzey emas, Istanbulda Bosfor ustidagi tom terrasasi
-  (fon: `src/museum/istanbul.ts` — suv, masjidlar, chiroqlari rang almashadigan ko‘prik, Galata minorasi,
-  paromlar, chag‘alaylar; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
+  (fon: `src/museum/istanbul.ts` — suv, ko‘chalar bo‘ylab zich uylar (derazalari yonib turadi),
+  qirg‘oq yo‘lida yurib turgan mashina chiroqlari, masjidlar, chiroqlari rang almashadigan ko‘prik,
+  Galata minorasi, paromlar, chag‘alaylar; osmonda shafaq va sekin suzadigan bulutlar, havoda tuman; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
   hilpiraydigan turk bayrog'i (jami 3 ta: terrasada, Galata tepasida, tepalikda), hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
   shamlar yo‘lagi, yo‘lak bo‘ylab oltin vazalarda yig‘ilgan guldastalar (atirgul, gipsofila, ko‘kat),
   ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar va uzuk, gul arkasi ostida
