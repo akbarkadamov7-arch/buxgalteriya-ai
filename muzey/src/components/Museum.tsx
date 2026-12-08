@@ -117,7 +117,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
     handle.current?.celebrate()
     music.current?.celebrate()
     setParty(true)
-    setTimeout(() => setParty(false), 6500)
+    setTimeout(() => setParty(false), 10000)
   }
   function sayYes() {
     setAnswered(true)
@@ -265,10 +265,11 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       )}
 
       {party && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/4 flex justify-center px-4">
-          <div className="pop-in text-center text-white drop-shadow-[0_4px_24px_rgba(255,60,140,.7)]">
-            <p className="font-serif text-5xl font-semibold italic sm:text-6xl">{t('ring.yes_title')}</p>
-            <p className="mt-3 text-lg font-semibold">{t('ring.yes_sub')}</p>
+        <div className="congrats-life pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-4">
+          <div className="text-center">
+            <span className="sticker-bob inline-block"><span className="sticker sticker-slap text-[84px] sm:text-[104px]" aria-hidden>💍</span></span>
+            <p className="congrats-title rise-in mt-3 font-serif text-5xl font-semibold italic leading-tight sm:text-7xl" style={{ animationDelay: '.35s' }}>{t('ring.yes_title')}</p>
+            <p className="rise-in mx-auto mt-3 w-fit rounded-full bg-[#2a1426]/45 px-5 py-2 text-base font-semibold text-white shadow-lg ring-1 ring-white/35 backdrop-blur-md sm:text-lg" style={{ animationDelay: '.7s' }}>{t('ring.yes_sub')}</p>
           </div>
         </div>
       )}
@@ -300,7 +301,7 @@ function RingAsk({ question, onYes, onClose }: { question: string; onYes: () => 
       onPointerDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
       <div className="sheet-in relative w-full max-w-sm rounded-3xl bg-cream/95 p-6 text-center shadow-2xl ring-1 ring-rose/20 backdrop-blur">
         <button onClick={onClose} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-paper" aria-label={t('close')}>✕</button>
-        <div className="text-4xl">💍</div>
+        <div className="mb-1 mt-1"><span className="sticker sticker-slap text-5xl" aria-hidden>💍</span></div>
         <p className="mt-1 text-xs font-bold uppercase tracking-wider text-rose">{t('ring.title')}</p>
         <h3 className="mt-2 break-words font-serif text-2xl font-semibold italic">{question}</h3>
         <div className="relative mt-6 flex h-14 items-center justify-center gap-3">

@@ -69,9 +69,15 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
     “Ha” dan keyin mushaklar (yumaloq va yurak shaklida), yurakcha konfetti; birga sayrda sherikda ham
   - musiqa (`src/museum/music.ts`): tayyor yozuv — Klod Debyussi, “Clair de lune” (1905), pianinoda
     Laurens Goedhart ijrosi; yozuv public domain (Wikimedia Commons), fayl `public/music/clair-de-lune.mp3`;
-    uzuk yonida va “Ha” da ovozi balandlashadi,
+    uzuk yonida ovozi balandlashadi; “Ha” dan keyin sokin kuy so‘nib, Iogann Pachelbelning “Kanon”i
+    yangraydi (AQSh Harbiy havo kuchlari orkestri, Strolling Strings, 2004; AQSh hukumati asari — public
+    domain, Wikimedia Commons; `public/music/canon.mp3`). Ovoz balandligi Web Audio orqali boshqariladi
+    (iPhone'da ham sekin o‘zgaradi), umumiy kompressor, salyut paytida musiqa biroz pasayadi,
     mushak ovozi — haqiqiy salyut yozuvidan qirqilgan portlashlar (`public/music/fireworks.mp3`;
-    Wikimedia Commons, “Fireworks in distance 1”, public domain),
+    Wikimedia Commons, “Fireworks in distance 1”, public domain; portlashlar bir xil balandlikka
+    keltirilgan, gumburlashi kuchaytirilgan va shahar aks-sadosi qo‘shilgan),
+  - “Ha” dan keyin: iPhone stikeri ko‘rinishidagi uzuk (oq hoshiyali 💍, “yopishtirilib” sakrab tushadi),
+    oltin-pushti yaltiroq “Tabriklaymiz!” yozuvi va tagida tabrik — 10 soniya turadi,
     tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 

@@ -36,3 +36,23 @@ body { @apply bg-paper text-ink antialiased font-sans; -webkit-tap-highlight-col
 .sheet-in { animation: sheet-in .25s ease-out; }
 @keyframes pop-in { 0% { transform: scale(.4); opacity: 0 } 60% { transform: scale(1.08); opacity: 1 } 100% { transform: none } }
 .pop-in { animation: pop-in .7s cubic-bezier(.2,1.4,.4,1); }
+/* iPhone stikeri: qalin oq hoshiya, yumshoq soya, bir oz qiyshiq; "yopishtirilganda" sakrab tushadi */
+.sticker { display: inline-block; line-height: 1; transform: rotate(-9deg);
+  filter: drop-shadow(3px 0 0 #fff) drop-shadow(-3px 0 0 #fff) drop-shadow(0 3px 0 #fff) drop-shadow(0 -3px 0 #fff)
+    drop-shadow(2px 2px 0 #fff) drop-shadow(-2px -2px 0 #fff) drop-shadow(2px -2px 0 #fff) drop-shadow(-2px 2px 0 #fff)
+    drop-shadow(0 8px 14px rgba(40, 10, 30, .35)); }
+@keyframes sticker-slap { 0% { transform: scale(2.4) rotate(14deg); opacity: 0 } 45% { transform: scale(.88) rotate(-12deg); opacity: 1 }
+  70% { transform: scale(1.06) rotate(-7deg) } 100% { transform: scale(1) rotate(-9deg) } }
+.sticker-slap { animation: sticker-slap .75s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes sticker-bob { 0%, 100% { translate: 0 0 } 50% { translate: 0 -6px } }
+.sticker-bob { animation: sticker-bob 2.6s ease-in-out infinite; }
+/* "Tabriklaymiz" — oltin-pushti yaltiroq yozuv, ustidan nur o'tadi */
+.congrats-title { background: linear-gradient(100deg, #fff4d6 0%, #ffd27a 30%, #fff8e8 45%, #ffb8c8 60%, #ffd27a 80%, #fff4d6 100%);
+  background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(120, 40, 60, .55)) drop-shadow(0 0 22px rgba(255, 150, 190, .65));
+  animation: shimmer 3.2s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+@keyframes congrats-life { 0% { opacity: 0 } 6% { opacity: 1 } 88% { opacity: 1 } 100% { opacity: 0 } }
+.congrats-life { animation: congrats-life 10s ease both; }
+@keyframes rise-in { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+.rise-in { animation: rise-in .6s ease-out both; }
