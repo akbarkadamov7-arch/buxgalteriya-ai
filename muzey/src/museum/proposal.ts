@@ -20,6 +20,8 @@ export type World = {
   update: (t: number, dt: number, player: THREE.Vector3, others: THREE.Vector3[]) => void
   dispose: () => void
   celebrate?: () => void // "Ha" — mushaklar va yurakchalar
+  views?: { pos: THREE.Vector3; rotY: number }[] // rasmlar (mehmonlar tomosha qilishi uchun)
+  dust?: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 }
 
 type Tr = <T extends { dispose: () => void }>(x: T) => T
@@ -586,7 +588,7 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   // --- Terrasadagi turk bayroqlari ---
   const fTime = { value: 0 }
   const flagM = tr(wavingMaterial(tr(flagTexture()), fTime)), flagG = tr(flagGeometry())
-  for (const [fx, fz, sz, ph] of [[HX - 0.45, Z1 + 0.6, 1.5, 6.2], [-HX + 0.45, Z0 - 0.4, 1.1, 4.8]] as const) {
+  for (const [fx, fz, sz, ph] of [[HX - 0.45, Z1 + 0.6, 1.5, 6.2]] as const) {
     const pole = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.035, 0.045, ph, 10)), metal); pole.position.set(fx, ph / 2, fz); scene.add(pole)
     const knob = new THREE.Mesh(tr(new THREE.SphereGeometry(0.07, 12, 8)), goldR); knob.position.set(fx, ph + 0.05, fz); scene.add(knob)
     const f = new THREE.Mesh(flagG, flagM); f.scale.setScalar(sz); f.position.set(fx, ph - sz * 0.55, fz); scene.add(f)

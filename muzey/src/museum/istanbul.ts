@@ -70,12 +70,6 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     n++
   }
   houses.count = roofs.count = n
-  // bir nechta uy tomida bayroq
-  for (let i = 0, k = 0; i < n && k < 9; i += 7) {
-    houses.getMatrixAt(i, m4); m4.decompose(v3, q, s3)
-    if (Math.abs(v3.x) < 22 && v3.z > -40) continue
-    flag(scene, v3.x + s3.x * 0.3, v3.y + s3.y / 2 + 2.4, v3.z, 2.2, 5, false, (Math.random() - 0.5) * 0.6); k++
-  }
   scene.add(houses, roofs)
   // terrasa turgan binoning o'zi
   const own = new THREE.Mesh(unit, houseM); own.scale.set(14.5, 34, 26.5); own.position.set(0, GY / 2 - 0.62, -12); scene.add(own)
@@ -194,7 +188,6 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const tc = new THREE.Mesh(tr(new THREE.ConeGeometry(1.8, 5, 8)), leadM); tc.position.set(3, 20, 0); g.add(tc)
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, w = new THREE.Mesh(unit, glowWin); w.scale.set(0.5, 1.4, 0.1); w.position.set(3 + Math.cos(a) * 1.62, 16, Math.sin(a) * 1.62); w.rotation.y = -a + Math.PI / 2; g.add(w) }
     for (const [wx, wy] of [[-4, 5.5], [-2, 5.5], [0, 5.5], [3, 7], [3, 11]]) { const w = new THREE.Mesh(unit, glowWin); w.scale.set(0.7, 1.2, 0.1); w.position.set(wx, wy, wx > 2 ? 1.75 : 2.55); g.add(w) }
-    flag(g, 3, 22.4, 0, 2, 3)
     reflect.push({ x: -20, w: 12 })
     const kl = new THREE.PointLight(0xffc880, 60, 40, 1.6); kl.position.set(0, 10, 8); g.add(kl) }
 
@@ -210,7 +203,6 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const T1 = A.clone().addScaledVector(dir, L * 0.2), T2 = A.clone().addScaledVector(dir, L * 0.8), TH = 34
   for (const T of [T1, T2]) for (const s of [-1, 1]) {
     const p = new THREE.Mesh(unit, bM); p.scale.set(1.4, TH, 1.4); p.position.copy(T).addScaledVector(side, s * 1.8).setY(GY + TH / 2); bridge.add(p)
-    if (s > 0) flag(bridge, T.x, GY + TH, T.z, 3.2, 4)
     const cb = new THREE.Mesh(unit, bM); cb.scale.set(4.2, 1.2, 1.4); cb.position.copy(T).setY(GY + TH - 2); cb.lookAt(T.clone().addScaledVector(side, 5).setY(GY + TH - 2)); bridge.add(cb)
   }
   // kabel nuqtalari: anker → minora → o'rtada pastga → minora → anker
@@ -273,7 +265,6 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const wnd = new THREE.Mesh(unit, ferryWin); wnd.scale.set(10.6, 0.7, 3.7); wnd.position.y = 3; g.add(wnd)
     const fun = new THREE.Mesh(cyl, tr(new THREE.MeshStandardMaterial({ color: 0xc23a2a }))); fun.scale.set(0.6, 1.6, 0.6); fun.position.set(0, 4.5, 0); g.add(fun)
     const wake = new THREE.Mesh(streakG, streakM); wake.scale.set(3, 1, 10); wake.rotation.y = Math.PI / 2; wake.position.set(v > 0 ? -12 : 12, -0.0, 0); g.add(wake)
-    flag(g, v > 0 ? -7.5 : 7.5, 2, 0, 1.3, 3, false, v > 0 ? Math.PI : 0)
     g.position.set((Math.random() - 0.5) * 200, GY, z); scene.add(g); ferries.push({ g, v })
   }
   up.push((_t, dt) => { for (const f of ferries) { f.g.position.x += f.v * dt; if (f.g.position.x > 140) f.g.position.x = -140; if (f.g.position.x < -140) f.g.position.x = 140 } })

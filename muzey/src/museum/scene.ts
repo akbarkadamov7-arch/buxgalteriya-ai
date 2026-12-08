@@ -3,7 +3,13 @@ import type { Mascot, Media, Theme } from '../media'
 import { makeAvatar, textSprite, type Avatar } from './avatars'
 import { addDecor } from './decor'
 import { pbr, envTexture } from './textures'
-import { buildMuseum, groundAt, insideAny, pushOut, CH, FH, type Mats, type Spot } from './building'
+import { blobShadow, dust, visitors } from './life'
+import { roundDot } from './decor'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { buildMuseum, groundAt, insideAny, pushOut, CH, FH, P, type Mats, type Spot } from './building'
 import { makeArt, type Art } from './art'
 import { buildProposal, type World } from './proposal'
 
@@ -255,6 +261,8 @@ export function createMuseum(
     }
   
     return {
+    views: slots.filter(s => !!s.art || !!s.item).map(s => ({ pos: s.pos, rotY: s.rotY })),
+    dust: { x0: -P.AX + 0.5, x1: P.AX - 0.5, y0: 0.3, y1: F * FH - 0.5, z0: P.GZ + 0.5, z1: P.AZ0 - 0.5 },
     floors: F, regions: bld.regions, solids: bld.solids, cam: bld.cam, obstacles: decor.obstacles,
     start: new THREE.Vector3(opts.onMove ? 1.2 + (Math.random() - 0.5) * 2 : 1.2, 0, -4),
     lights: f => bld.lights(f).forEach((p, i) => roomLights[i].position.copy(p)),
@@ -271,7 +279,23 @@ export function createMuseum(
   const third = opts.mascot !== 'none'
   if (third) pitch = -0.12
   const me: Avatar | null = third ? makeAvatar(opts.mascot, opts.color) : null
-  if (me) scene.add(me.group)
+  if (me) { me.group.add(blobShadow(opts.mascot === 'person' ? 0.34 : 0.4)); scene.add(me.group) }
+
+  // Jonlilik: chang zarralari va rasmlarni tomosha qiladigan mehmonlar (faqat muzeyda)
+  const dustFx = world.dust ? dust(scene, world.dust, 700, opts.theme === 'space' ? 0x9fd8ff : 0xfff0d0, roundDot()) : null
+  const crowd = world.views ? visitors(scene, world, world.views, F >= 3 ? 7 : 5, world.start) : null
+
+  // Post-effekt: yorug' joylar atrofida yumshoq nur (bloom)
+  const composer = new EffectComposer(renderer)
+  composer.addPass(new RenderPass(scene, camera))
+  const bloomCfg: Record<string, [number, number, number]> = {
+    marry: [0.6, 0.5, 0.9], dark: [0.55, 0.5, 0.75], space: [0.8, 0.6, 0.6], classic: [0.45, 0.5, 0.8],
+    light: [0.22, 0.4, 0.92], rose: [0.22, 0.4, 0.92], garden: [0.18, 0.4, 0.94],
+  }
+  const [bs, br, bt] = bloomCfg[opts.theme] ?? [0.3, 0.4, 0.9]
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), bs, br, bt)
+  composer.addPass(bloom)
+  composer.addPass(new OutputPass())
 
   // Boshqa mehmonlar
   type Remote = { av: Avatar; label: ReturnType<typeof textSprite>; mascot: Mascot; color: string; name: string; x: number; y: number; z: number; yaw: number; tx: number; ty: number; tz: number; tyaw: number; speed: number }
@@ -318,7 +342,7 @@ export function createMuseum(
 
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight
-    renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix()
+    renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix()
   }
   const ro = new ResizeObserver(resize); ro.observe(host); resize()
 
@@ -420,7 +444,8 @@ export function createMuseum(
       if (near && v.video.paused) v.video.play().catch(() => {})
       else if (!near && !v.video.paused) v.video.pause()
     }
-    renderer.render(scene, camera)
+    dustFx?.update(t, dt); crowd?.update(t, dt, feet)
+    composer.render()
   }
   tick()
 
@@ -433,6 +458,7 @@ export function createMuseum(
         if (r && (r.mascot !== p.mascot || r.color !== p.color || r.name !== p.name)) { dropRemote(p.key); r = undefined }
         if (!r) {
           const av = makeAvatar(p.mascot, p.color)
+          av.group.add(blobShadow(p.mascot === 'person' ? 0.34 : 0.4))
           const label = textSprite(p.name || '…', { color: p.color })
           label.sprite.position.y = av.height + 0.15
           av.group.add(label.sprite); scene.add(av.group)
@@ -479,7 +505,7 @@ export function createMuseum(
       world.dispose()
       for (const k of [...remotes.keys()]) dropRemote(k)
       for (const b of bubbles.values()) b.sp.dispose()
-      me?.dispose()
+      me?.dispose(); dustFx?.dispose(); crowd?.dispose(); composer.dispose(); bloom.dispose()
       renderer.dispose(); el.remove()
     },
   }

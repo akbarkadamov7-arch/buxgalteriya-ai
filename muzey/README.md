@@ -51,7 +51,7 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - "Marry me" (`src/museum/proposal.ts`) — muzey emas, Istanbulda Bosfor ustidagi tom terrasasi
   (fon: `src/museum/istanbul.ts` — suv, masjidlar, chiroqlari rang almashadigan ko‘prik, Galata minorasi,
   paromlar, chag‘alaylar; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
-  hilpiraydigan turk bayroqlari, hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
+  hilpiraydigan turk bayrog'i (jami 3 ta: terrasada, Galata tepasida, tepalikda), hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
   shamlar va gulbarglar yo‘lagi, ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar
   va uzuk, gul arkasi ostida molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
   - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, yo‘lak chetidagi gullar egilib qaytadi,
@@ -59,13 +59,16 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   - uzukka yaqinlashganda quticha ochiladi va savol chiqadi: “Ha” yoki qochib yuradigan “Yo‘q”;
     “Ha” dan keyin mushaklar (yumaloq va yurak shaklida), yurakcha konfetti; birga sayrda sherikda ham
   - musiqa (`src/museum/music.ts`): brauzerda Web Audio bilan sintez qilinadigan o‘zimizning
-    3/4 o‘lchovdagi kuy (pianino, qo‘ng‘iroqcha, pad); uzuk yonida va “Ha” da kayfiyati o‘zgaradi;
+    Istanbul kayfiyatidagi original kuy — hijoz (Hicaz) ladi, sekin 4/4: ud/qonunga o‘xshash chertma
+    torlar, ney nayi, yumshoq darbuka va torli fon; uzuk yonida ney kuyi kiradi, va “Ha” da kayfiyati o‘zgaradi;
     tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
 - Teksturalar (`src/museum/textures.ts`): kod ichida yasaladigan PBR teksturalar — rang, relyef (normal map)
   va yaltirash xaritasi: parket, terrasa taxtasi, marmar plitka, maysa, suvoq, tosh, mato. Devorlarda UV
   o'lchamga moslanadi (tekstura cho'zilmaydi); muhit aksi (environment) metall va shishada ko'rinadi
+- Jonlilik (`src/museum/life.ts`): zaldagi sayr qiluvchi mehmonlar (rasmlar oldida to'xtab tomosha
+  qiladi), havodagi chang zarralari, personajlar ostidagi yumshoq soya; yorug' joylarda nur (bloom) effekti
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi
 - Saqlash va ulashish (`src/platform.ts`): Claude artifact hostida muzeylar `db` da
   (`museums/<egasi>/list/<id>`), rasm/videolar `assets` da saqlanadi. Havola: `#m-<egasi hex>-<id>`.
