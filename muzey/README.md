@@ -58,9 +58,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
     polaroidlar tebranadi (boshqa mehmonlar ham ta’sir qiladi); oy va uchar yulduzlar
   - uzukka yaqinlashganda quticha ochiladi va savol chiqadi: “Ha” yoki qochib yuradigan “Yo‘q”;
     “Ha” dan keyin mushaklar (yumaloq va yurak shaklida), yurakcha konfetti; birga sayrda sherikda ham
-  - musiqa (`src/museum/music.ts`): brauzerda Web Audio bilan sintez qilinadigan o‘zimizning
-    Istanbul kayfiyatidagi original kuy — hijoz (Hicaz) ladi, sekin 4/4: ud/qonunga o‘xshash chertma
-    torlar, ney nayi, yumshoq darbuka va torli fon; uzuk yonida ney kuyi kiradi, va “Ha” da kayfiyati o‘zgaradi;
+  - musiqa (`src/museum/music.ts`): tayyor yozuv — Klod Debyussi, “Clair de lune” (1905), pianinoda
+    Laurens Goedhart ijrosi; yozuv public domain (Wikimedia Commons), fayl `public/music/clair-de-lune.mp3`;
+    uzuk yonida va “Ha” da ovozi balandlashadi,
     tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 
