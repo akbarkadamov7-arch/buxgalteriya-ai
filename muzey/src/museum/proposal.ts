@@ -20,7 +20,6 @@ export type World = {
   update: (t: number, dt: number, player: THREE.Vector3, others: THREE.Vector3[]) => void
   dispose: () => void
   celebrate?: () => void // "Ha" — mushaklar va yurakchalar
-  views?: { pos: THREE.Vector3; rotY: number }[] // rasmlar (mehmonlar tomosha qilishi uchun)
   dust?: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 }
 

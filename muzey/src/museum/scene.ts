@@ -3,14 +3,13 @@ import type { Mascot, Media, Theme } from '../media'
 import { makeAvatar, textSprite, type Avatar } from './avatars'
 import { addDecor } from './decor'
 import { pbr, envTexture } from './textures'
-import { blobShadow, dust, visitors } from './life'
+import { blobShadow, dust } from './life'
 import { roundDot } from './decor'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { buildMuseum, groundAt, insideAny, pushOut, CH, FH, P, type Mats, type Spot } from './building'
-import { makeArt, type Art } from './art'
 import { buildProposal, type World } from './proposal'
 
 const EYE = 1.65
@@ -77,7 +76,7 @@ function signTexture(text: string, fg: string, bg: string) {
   return t
 }
 
-type Slot = { item?: Media; art?: Art; pos: THREE.Vector3; rotY: number; maxW: number; maxH: number }
+type Slot = { item: Media; pos: THREE.Vector3; rotY: number; maxW: number; maxH: number }
 type VideoSlot = { video: HTMLVideoElement; pos: THREE.Vector3 }
 
 export type PeerView = { key: string; name: string; mascot: Mascot; color: string; x: number; y: number; z: number; yaw: number }
@@ -186,14 +185,12 @@ export function createMuseum(
     const rest = opts.items.filter(i => i !== mainItem)
     const F = rest.length > 14 ? 3 : 2
     const bld = buildMuseum(scene, F, mats, !pal.ceiling, track)
-    const arts = Array.from({ length: 10 }, (_, i) => makeArt(opts.theme, i))
-    arts.forEach(a => track(a.tex))
   
-    // Rasmlarni qavatlarga teng taqsimlash, bo'sh devorlarga bezak kartinalar
+    // Rasmlarni qavatlarga teng taqsimlash (devorlarda faqat foydalanuvchi qo'ygan rasmlar)
     const byFloor: Spot[][] = Array.from({ length: F }, () => [])
     bld.spots.slice().sort((a, b) => a.order - b.order).forEach(s => byFloor[s.floor].push(s))
     const slots: Slot[] = []
-    let k = 0, artN = 0
+    let k = 0
     for (let f = 0; f < F; f++) {
       const list = byFloor[f]
       const q = Math.min(list.length, Math.floor(rest.length / F) + (f < rest.length % F ? 1 : 0))
@@ -204,7 +201,6 @@ export function createMuseum(
         used.add(idx)
         slots.push({ item: rest[k++], ...list[idx] })
       }
-      list.forEach((s, j) => { if (!used.has(j) && (j + f) % 3 !== 0) slots.push({ art: arts[artN++ % arts.length], ...s }) })
     }
     if (mainItem) slots.push({ item: mainItem, pos: bld.main.clone().setY(bld.top + 1.95), rotY: 0, maxW: 3.6, maxH: 2.4 })
   
@@ -233,7 +229,7 @@ export function createMuseum(
     const matBoard = track(new THREE.MeshStandardMaterial({ color: 0xf7f3ec, roughness: 0.95 }))
   
     for (const s of slots) {
-      const ar = s.item ? s.item.w / s.item.h : s.art!.w / s.art!.h
+      const ar = s.item.w / s.item.h
       let pw = s.maxW, ph = pw / ar
       if (ph > s.maxH) { ph = s.maxH; pw = ph * ar }
       const g = new THREE.Group()
@@ -256,15 +252,13 @@ export function createMuseum(
       }
       scene.add(g)
   
-      if (s.art) { mat.map = s.art.tex; mat.color.set(0xffffff); continue }
-      attach(s.item!, mat, pic)
+      attach(s.item, mat, pic)
     }
   
     return {
-    views: slots.filter(s => !!s.art || !!s.item).map(s => ({ pos: s.pos, rotY: s.rotY })),
     dust: { x0: -P.AX + 0.5, x1: P.AX - 0.5, y0: 0.3, y1: F * FH - 0.5, z0: P.GZ + 0.5, z1: P.AZ0 - 0.5 },
     floors: F, regions: bld.regions, solids: bld.solids, cam: bld.cam, obstacles: decor.obstacles,
-    start: new THREE.Vector3(opts.onMove ? 1.2 + (Math.random() - 0.5) * 2 : 1.2, 0, -4),
+    start: new THREE.Vector3(opts.onMove ? 1.2 + (Math.random() - 0.5) * 2 : 1.2, 0, -5.2),
     lights: f => bld.lights(f).forEach((p, i) => roomLights[i].position.copy(p)),
     update: decor.update, dispose: decor.dispose,
   }
@@ -281,9 +275,8 @@ export function createMuseum(
   const me: Avatar | null = third ? makeAvatar(opts.mascot, opts.color) : null
   if (me) { me.group.add(blobShadow(opts.mascot === 'person' ? 0.34 : 0.4)); scene.add(me.group) }
 
-  // Jonlilik: chang zarralari va rasmlarni tomosha qiladigan mehmonlar (faqat muzeyda)
+  // Jonlilik: chang zarralari (faqat muzeyda)
   const dustFx = world.dust ? dust(scene, world.dust, 700, opts.theme === 'space' ? 0x9fd8ff : 0xfff0d0, roundDot()) : null
-  const crowd = world.views ? visitors(scene, world, world.views, F >= 3 ? 7 : 5, world.start) : null
 
   // Post-effekt: yorug' joylar atrofida yumshoq nur (bloom)
   const composer = new EffectComposer(renderer)
@@ -340,8 +333,12 @@ export function createMuseum(
   const unmute = () => { videos.forEach(v => (v.video.muted = false)); el.removeEventListener('pointerdown', unmute) }
   el.addEventListener('pointerdown', unmute)
 
+  // telefon (tik ekran): kamera uzoqroq va balandroq — qahramon ekranni to'sib qolmasin
+  let camBack = 2.5, camUp = 0.45
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight
+    const portrait = h > w * 1.2
+    camBack = portrait ? 3.5 : 2.5; camUp = portrait ? 0.8 : 0.45
     renderer.setSize(w, h); composer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix()
   }
   const ro = new ResizeObserver(resize); ro.observe(host); resize()
@@ -394,7 +391,7 @@ export function createMuseum(
       me.animate(t, moving ? speed : 0)
       // kamera orqada va biroz yuqorida; devor/shiftga kirib ketmaydi
       head.set(pos.x, visY + 1.5, pos.z)
-      want.copy(head).addScaledVector(fwd, -2.5); want.y += 0.45
+      want.copy(head).addScaledVector(fwd, -camBack); want.y += camUp
       let free = 1
       for (let i = 1; i <= 14; i++) {
         const k = i / 14
@@ -444,7 +441,7 @@ export function createMuseum(
       if (near && v.video.paused) v.video.play().catch(() => {})
       else if (!near && !v.video.paused) v.video.pause()
     }
-    dustFx?.update(t, dt); crowd?.update(t, dt, feet)
+    dustFx?.update(t, dt); 
     composer.render()
   }
   tick()
@@ -505,7 +502,7 @@ export function createMuseum(
       world.dispose()
       for (const k of [...remotes.keys()]) dropRemote(k)
       for (const b of bubbles.values()) b.sp.dispose()
-      me?.dispose(); dustFx?.dispose(); crowd?.dispose(); composer.dispose(); bloom.dispose()
+      me?.dispose(); dustFx?.dispose(); composer.dispose(); bloom.dispose()
       renderer.dispose(); el.remove()
     },
   }

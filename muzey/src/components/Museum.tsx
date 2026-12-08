@@ -49,7 +49,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
   const [chatOpen, setChatOpen] = useState(false)
   const [unread, setUnread] = useState(0)
   const [toasts, setToasts] = useState<{ id: number; text: string }[]>([])
-  const touch = matchMedia('(pointer: coarse)').matches
+  const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0
   const chatOpenRef = useRef(chatOpen)
   chatOpenRef.current = chatOpen
   const marry = state.theme === 'marry'
@@ -246,7 +246,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       </div>
 
       {hint && ready && !chatOpen && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4 sm:bottom-8">
+        <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-4 ${touch ? 'top-28' : 'bottom-24 sm:bottom-8'}`}>
           <p className="rounded-full bg-ink/70 px-4 py-2 text-center text-sm text-white backdrop-blur">{(touch ? t('museum.hint_mob') : t('museum.hint_desk')) + (marry ? t('museum.hint_ring') : t('museum.hint_stairs'))}</p>
         </div>
       )}

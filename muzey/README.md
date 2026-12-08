@@ -38,8 +38,8 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Muharrir: muzey nomi, sahna (Yorug‘ / Qorong‘i / Atirgul / Klassik / Bog‘ / Kosmos / Marry me), asosiy rasm (★), qo‘shish/o‘chirish
 - Ko'p qavatli bino (`src/museum/building.ts`): 2 qavat (15 tagacha rasm) yoki 3 qavat; markazda
   atrium va balkonlar, qavatlar orasida zinapoya, har qavatda ikki yon zal (o'rtasida ko'rgazma devori)
-  va orqa zal. Asosiy rasm eng yuqori qavatdagi orqa zalda. Rasmlar qavatlarga teng taqsimlanadi,
-  bo'sh devorlarga kod bilan chizilgan bezak kartinalar osiladi (`src/museum/art.ts`)
+  va orqa zal. Asosiy rasm eng yuqori qavatdagi orqa zalda. Rasmlar qavatlarga teng taqsimlanadi;
+  devorlarda faqat foydalanuvchi qo'ygan rasmlar bo'ladi (bo'sh devorlar bo'sh qoladi)
 - 3D muzey (`src/museum/scene.ts`): nom yozilgan peshtoq, ramkalar, kechki
   sahnada iliq yorug‘lik, videolar 3 m ga yaqinlashganda o‘zi qo‘yiladi, devorlarga urilish,
   kompyuterda WASD + sichqoncha, telefonda chap tomon joystik + o‘ng tomon qarash;
@@ -69,8 +69,7 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - Teksturalar (`src/museum/textures.ts`): kod ichida yasaladigan PBR teksturalar — rang, relyef (normal map)
   va yaltirash xaritasi: parket, terrasa taxtasi, marmar plitka, maysa, suvoq, tosh, mato. Devorlarda UV
   o'lchamga moslanadi (tekstura cho'zilmaydi); muhit aksi (environment) metall va shishada ko'rinadi
-- Jonlilik (`src/museum/life.ts`): zaldagi sayr qiluvchi mehmonlar (rasmlar oldida to'xtab tomosha
-  qiladi), havodagi chang zarralari, personajlar ostidagi yumshoq soya; yorug' joylarda nur (bloom) effekti
+- Jonlilik (`src/museum/life.ts`): havodagi chang zarralari, personajlar ostidagi yumshoq soya; yorug' joylarda nur (bloom) effekti
 - Personajlar (`src/museum/avatars.ts`): pingvin, odamcha yoki qahramonsiz; tanlansa kamera orqadan kuzatadi
 - Saqlash va ulashish (`src/platform.ts`): Claude artifact hostida muzeylar `db` da
   (`museums/<egasi>/list/<id>`), rasm/videolar `assets` da saqlanadi. Havola: `#m-<egasi hex>-<id>`.
