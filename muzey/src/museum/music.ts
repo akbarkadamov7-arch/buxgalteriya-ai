@@ -24,6 +24,17 @@ const MELODY: [string | null, number][][] = [
   [['E5', 2], ['G5', 1]], [['F5', 1], ['E5', 1], ['D5', 1]], [['F5', 3]], [[null, 3]],
 ]
 
+// 0.1 s jimjitlik (8 kHz, 8-bit mono WAV)
+const SILENT_WAV = (() => {
+  const n = 800, buf = new Uint8Array(44 + n), v = new DataView(buf.buffer)
+  const str = (o: number, t: string) => { for (let i = 0; i < t.length; i++) buf[o + i] = t.charCodeAt(i) }
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true)
+  buf.fill(128, 44)
+  let bin = ''; buf.forEach(c => (bin += String.fromCharCode(c)))
+  return 'data:audio/wav;base64,' + btoa(bin)
+})()
+
 export class RomanticMusic {
   private ctx: AudioContext
   private master: GainNode
@@ -64,9 +75,27 @@ export class RomanticMusic {
     return b
   }
 
+  // Brauzer ovozni faqat foydalanuvchi bosgandan keyin ruxsat beradi; har bosishda chaqirish xavfsiz.
+  private silent: HTMLAudioElement | null = null
+  get running() { return this.ctx.state === 'running' }
+  unlock() {
+    // iPhone: "ovozsiz" rejimda ham eshitilsin (media kabi ijro)
+    try { const s = (navigator as any).audioSession; if (s && s.type !== 'playback') s.type = 'playback' } catch { /* */ }
+    if (!this.silent) {
+      // eski iOS uchun: jimjit audio element ijrosi ovoz kanalini "media" ga o'tkazadi
+      const a = new Audio(SILENT_WAV); a.loop = true; a.setAttribute('playsinline', ''); a.volume = 0.01
+      this.silent = a
+    }
+    this.silent.play().catch(() => {})
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {})
+    // ba'zi brauzerlar bo'sh tovush ijro etilgandagina "uyg'onadi"
+    const b = this.ctx.createBuffer(1, 1, 22050), src = this.ctx.createBufferSource()
+    src.buffer = b; src.connect(this.ctx.destination); src.start(0)
+  }
+
   start() {
+    this.unlock()
     if (this.timer) return
-    this.ctx.resume().catch(() => {})
     this.next = this.ctx.currentTime + 0.1
     this.master.gain.setTargetAtTime(this.muted ? 0 : 0.55, this.ctx.currentTime, 1.2)
     this.timer = window.setInterval(() => this.schedule(), 60)
@@ -178,6 +207,7 @@ export class RomanticMusic {
 
   dispose() {
     clearInterval(this.timer); this.timer = 0
+    if (this.silent) { this.silent.pause(); this.silent.removeAttribute('src'); this.silent = null }
     this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1)
     setTimeout(() => this.ctx.close().catch(() => {}), 400)
   }

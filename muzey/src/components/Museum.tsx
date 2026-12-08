@@ -97,10 +97,13 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       music.current.setMuted(!soundRef.current)
       music.current.start()
     }
-    window.addEventListener('pointerdown', go)
-    window.addEventListener('keydown', go)
+    // capture bosqichida tinglaymiz: joystik/oynalar hodisani to'xtatsa ham yetib keladi.
+    // iPhone'da ovozga ruxsat touchend/click da beriladi — shuning uchun hammasini tinglaymiz.
+    const evs = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const
+    evs.forEach(e => window.addEventListener(e, go, { capture: true, passive: true }))
+    if ((window as any).__museumDebug) (window as any).__music = () => music.current && { running: music.current.running }
     return () => {
-      window.removeEventListener('pointerdown', go); window.removeEventListener('keydown', go)
+      evs.forEach(e => window.removeEventListener(e, go, { capture: true }))
       music.current?.dispose(); music.current = null
     }
   }, [marry])
