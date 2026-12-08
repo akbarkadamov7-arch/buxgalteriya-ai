@@ -61,6 +61,8 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   - musiqa (`src/museum/music.ts`): tayyor yozuv — Klod Debyussi, “Clair de lune” (1905), pianinoda
     Laurens Goedhart ijrosi; yozuv public domain (Wikimedia Commons), fayl `public/music/clair-de-lune.mp3`;
     uzuk yonida va “Ha” da ovozi balandlashadi,
+    mushak ovozi — haqiqiy salyut yozuvidan qirqilgan portlashlar (`public/music/fireworks.mp3`;
+    Wikimedia Commons, “Fireworks in distance 1”, public domain),
     tepadagi ♫ tugmasi bilan o‘chiriladi
 - Ulashish: havolani nusxalash, Web Share, yurak shaklidagi QR (PNG yuklab olish)
 

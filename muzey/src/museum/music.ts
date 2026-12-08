@@ -1,10 +1,13 @@
 // Romantik musiqa — tayyor yozuv: Klod Debyussi, "Clair de lune" (Suite bergamasque, 1905),
 // pianinoda Laurens Goedhart ijrosi (2011). Yozuv public domain (Wikimedia Commons).
-// Fayl: public/music/clair-de-lune.mp3. Mushak ovozi (pop) Web Audio bilan yasaladi.
+// Fayl: public/music/clair-de-lune.mp3.
+// Mushak ovozi: haqiqiy salyut yozuvidan qirqilgan 8 ta portlash (public/music/fireworks.mp3, har biri
+// 3 soniyalik joyda). Manba: Wikimedia Commons, "Fireworks in distance 1" (ezwa), public domain.
 // Kayfiyatlar faqat ovoz balandligini o'zgartiradi: walk — sokinroq, ring/yes — balandroq.
 
 type Mood = 'walk' | 'ring' | 'yes'
 const SONG = 'music/clair-de-lune.mp3'
+const FIREWORKS = 'music/fireworks.mp3', FW_COUNT = 8, FW_SLOT = 3
 const VOL: Record<Mood, number> = { walk: 0.55, ring: 0.8, yes: 0.95 }
 
 // 0.1 s jimjitlik (8 kHz, 8-bit mono WAV)
@@ -21,7 +24,8 @@ const SILENT_WAV = (() => {
 export class RomanticMusic {
   private ctx: AudioContext
   private fx: GainNode
-  private noise: AudioBuffer
+  private booms: AudioBuffer | null = null
+  private lastBoom = 0
   private song: HTMLAudioElement
   private silent: HTMLAudioElement | null = null
   private mood: Mood = 'walk'
@@ -33,10 +37,10 @@ export class RomanticMusic {
   constructor() {
     const AC = window.AudioContext || (window as any).webkitAudioContext
     this.ctx = new AC()
-    this.fx = this.ctx.createGain(); this.fx.gain.value = 0.6; this.fx.connect(this.ctx.destination)
-    const n = this.ctx.sampleRate
-    this.noise = this.ctx.createBuffer(1, n, n)
-    const d = this.noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+    this.fx = this.ctx.createGain(); this.fx.gain.value = 0.9; this.fx.connect(this.ctx.destination)
+    fetch(new URL(FIREWORKS, document.baseURI).href).then(r => r.arrayBuffer())
+      .then(b => new Promise<AudioBuffer>((ok, no) => this.ctx.decodeAudioData(b, ok, no)))
+      .then(b => { this.booms = b }).catch(() => {})
     const a = new Audio(new URL(SONG, document.baseURI).href)
     a.loop = true; a.preload = 'auto'; a.setAttribute('playsinline', ''); a.volume = 0
     this.song = a
@@ -91,14 +95,19 @@ export class RomanticMusic {
     }, 50)
   }
 
-  // mushak ovozi: past "gumburlash" va uchqun shitirlashi
+  // mushak ovozi: yozuvdagi portlashlardan tasodifiy bittasi, biroz boshqacha balandlik va kuch bilan
   pop() {
-    if (this.muted) return
+    if (this.muted || !this.booms) return
     const c = this.ctx, t = c.currentTime
-    const src = c.createBufferSource(); src.buffer = this.noise
-    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700 + Math.random() * 1200
-    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7)
-    src.connect(f).connect(g).connect(this.fx); src.start(t, Math.random() * 0.3, 0.75)
+    if (t - this.lastBoom < 0.12) return // bir vaqtda juda ko'p bo'lmasin
+    this.lastBoom = t
+    const k = Math.floor(Math.random() * FW_COUNT)
+    const src = c.createBufferSource(); src.buffer = this.booms
+    src.playbackRate.value = 0.88 + Math.random() * 0.24
+    const g = c.createGain(); g.gain.value = 0.7 + Math.random() * 0.3
+    const pan = c.createStereoPanner ? c.createStereoPanner() : null
+    if (pan) { pan.pan.value = (Math.random() - 0.5) * 1.2; src.connect(g).connect(pan).connect(this.fx) } else src.connect(g).connect(this.fx)
+    src.start(t + Math.random() * 0.08, k * FW_SLOT, FW_SLOT - 0.1)
   }
 
   dispose() {
