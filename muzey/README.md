@@ -53,8 +53,9 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
   qirg‘oq yo‘lida yurib turgan mashina chiroqlari, masjidlar, chiroqlari rang almashadigan ko‘prik,
   Galata minorasi, paromlar, chag‘alaylar; osmonda shafaq va sekin suzadigan bulutlar, havoda tuman; Ayasofya, Qiz minorasi, tepalikdagi ulkan bayroq; `src/museum/turkish.ts` —
   hilpiraydigan turk bayrog'i (jami 3 ta: terrasada, Galata tepasida, tepalikda), hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
-  shamlar yo‘lagi, yo‘lak bo‘ylab oltin vazalarda yig‘ilgan guldastalar (atirgul, gipsofila, ko‘kat),
-  ipda polaroid rasmlar, chiroqchali simlar, yurak shaklidagi shamlar va uzuk, gul arkasi ostida
+  shamlar to‘plamlari va oltin fonarlar yo‘lagi, oltin geometrik tagliklarda yig‘ilgan guldastalar,
+  oltin nur bilan yonadigan egik ustunlar va chiroqchali simlar, tik turgan shisha ramkalardagi rasmlar,
+  shisha va nurli yozuv taxtasi, osmonga ko‘tarilayotgan qog‘oz fonarlar, yaqindagi yoritilgan katta masjid, yurak shaklidagi shamlar va uzuk, gul arkasi ostida
   molbertdagi asosiy rasm, neon yozuv, ikki kishilik stol, royal
   - yurganda poldagi gulbarglar oyoq ostidan uchib tarqaladi, polaroidlar tebranadi (boshqa mehmonlar ham ta’sir qiladi); oy va uchar yulduzlar
   - uzukka yaqinlashganda quticha ochiladi va savol chiqadi: “Ha” yoki qochib yuradigan “Yo‘q”;

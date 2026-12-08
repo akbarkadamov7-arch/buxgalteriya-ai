@@ -69,6 +69,7 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
       const w = 6 + Math.random() * 6, d = 7 + Math.random() * 3
       const cx = x + w / 2; x += w + 0.4 + (Math.random() < 0.15 ? 4 + Math.random() * 5 : 0) // ba'zan tor ko'cha
       if (Math.abs(cx) < 17 && z > -30 && z < 22) continue // terrasa binosining o'zi
+      if (Math.abs(cx + 66) < 26 && z < 4) continue // yaqindagi katta masjid maydoni
       const fl = 4 + Math.floor(Math.random() * 4) - (z < SHORE_N + 20 ? 1 : 0), h = fl * 3.1
       const zz = z + (Math.random() - 0.5) * 1.5
       q.setFromAxisAngle(v3.set(0, 1, 0), rowTilt)
@@ -134,6 +135,15 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const cone = new THREE.Mesh(tr(new THREE.ConeGeometry(5, 12, 32)), leadM); cone.position.y = 52; galata.add(cone)
   const finial = new THREE.Mesh(tr(new THREE.SphereGeometry(0.4, 10, 8)), tr(new THREE.MeshStandardMaterial({ color: 0xe8c068, metalness: 1, roughness: 0.3 }))); finial.position.y = 58.4; galata.add(finial)
   flag(galata, 0, 58.6, 0, 3, 5)
+  // balkondagi ustunlar qatori (ravoqlar) va ichidan tushgan iliq nur
+  const arcadeG = tr(new THREE.CylinderGeometry(0.16, 0.18, 2.4, 8))
+  for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, c = new THREE.Mesh(arcadeG, towerM); c.position.set(Math.cos(a) * 5.25, 41.6, Math.sin(a) * 5.25); galata.add(c) }
+  const innerGlow = new THREE.Mesh(tr(new THREE.CylinderGeometry(4.55, 4.55, 2.2, 32, 1, true)), tr(new THREE.MeshBasicMaterial({ color: 0xffc670 })))
+  innerGlow.position.y = 41.6; galata.add(innerGlow)
+  const cornice = new THREE.Mesh(tr(new THREE.TorusGeometry(4.75, 0.12, 6, 48)), tr(new THREE.MeshBasicMaterial({ color: 0xffd896 })))
+  cornice.rotation.x = Math.PI / 2; cornice.position.y = 46.1; galata.add(cornice)
+  // tosh devorga pastdan tushgan projektor nuri (iliq yorug'lik)
+  const gl = new THREE.PointLight(0xffb870, 900, 70, 1.4); gl.position.set(-8, 6, 10); galata.add(gl)
   for (let k = 0; k < 3; k++) for (let i = 0; i < 6; i++) {
     const a = (i + k * 0.5) / 6 * Math.PI * 2, w = new THREE.Mesh(unit, glowWin)
     w.scale.set(0.5, 1.4, 0.2); w.position.set(Math.cos(a) * 4.5, 12 + k * 9, Math.sin(a) * 4.5); w.rotation.y = -a + Math.PI / 2; galata.add(w)
@@ -175,8 +185,8 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const c = new THREE.Mesh(coneG, mDome); c.scale.set(0.6, 4, 0.6); c.position.set(x, h + 2, z); g.add(c)
     const f = new THREE.Mesh(cyl, gold); f.scale.set(0.08, 1, 0.08); f.position.set(x, h + 4.4, z); g.add(f)
   }
-  function mosque(x: number, z: number, R: number, minarets: 2 | 4 | 6, rotY = 0, wall: THREE.Material = mStone) {
-    const g = new THREE.Group(); g.position.set(x, hill(x, z) - 0.5, z); g.rotation.y = rotY; scene.add(g)
+  function mosque(x: number, z: number, R: number, minarets: 2 | 4 | 6, rotY = 0, wall: THREE.Material = mStone, lift = 0) {
+    const g = new THREE.Group(); g.position.set(x, hill(x, z) - 0.5 + lift, z); g.rotation.y = rotY; scene.add(g)
     const base = new THREE.Mesh(unit, wall); base.scale.set(R * 3.2, R * 1.1, R * 3.2); base.position.y = R * 0.55; g.add(base)
     const drum = new THREE.Mesh(cyl, wall); drum.scale.set(R * 1.05, R * 0.5, R * 1.05); drum.position.y = R * 1.35; g.add(drum)
     // baraban derazalari
@@ -210,6 +220,11 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   { const g = new THREE.Group(); g.position.set(42, hill(42, -116) - 0.5, -116); g.rotation.y = 0.1; scene.add(g)
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const b = new THREE.Mesh(unit, pink); b.scale.set(2.2, 7, 2.2); b.position.set(sx * 5.6, 3.5, sz * 3.4); g.add(b) } }
   mosque(88, -122, 3.6, 2, -0.2)
+  // bizning qirg'oqda, chap tomonda: olti minorali katta masjid, projektorlar bilan yoritilgan
+  { const mound = new THREE.Mesh(tr(new THREE.SphereGeometry(1, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2)), landM)
+    mound.scale.set(46, 16, 40); mound.position.set(-66, GY, -18); scene.add(mound) }
+  mosque(-66, -22, 6.8, 6, 0.55, mStone, 15.5); reflect.pop()
+  { const ml = new THREE.PointLight(0xffc080, 550, 90, 1.5); ml.position.set(-48, GY + 26, -4); scene.add(ml) }
   mosque(-104, -114, 3.4, 2, 0.3)
 
   // tepalikdagi ulkan bayroq (Chamlija kabi, projektor bilan yoritilgan)

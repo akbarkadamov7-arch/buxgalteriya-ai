@@ -163,12 +163,15 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   }
   for (const z of [Z0, Z1]) { box(glass, 0, 0.55, z, 2 * HX, 0.95, 0.03); box(wood, 0, 1.06, z, 2 * HX, 0.07, 0.1) }
 
-  // --- Ustunchalar va chiroqchali simlar ---
-  const poleG = tr(new THREE.CylinderGeometry(0.045, 0.06, 3.9, 10))
-  const PX = HX - 0.35
+  // --- Oltin nur bilan yonib turgan egik ustunlar va chiroqchali simlar ---
+  const PX = HX - 0.35, WX = PX - 0.6 // ustun asosi; simlar egik uchiga ilinadi
+  const arcLampM = tr(new THREE.MeshStandardMaterial({ color: 0xfff0d0, emissive: 0xffc068, emissiveIntensity: 1.5, roughness: 0.4, toneMapped: false }))
+  const postBaseM = tr(new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 0.9, roughness: 0.3 }))
   for (const z of POLES) for (const s of [-1, 1]) {
-    const p = new THREE.Mesh(poleG, metal); p.position.set(s * PX, 1.95, z); scene.add(p)
-    obs.push({ x: s * PX, z, r: 0.08, y0: 0, y1: 4 })
+    const pts = [[0, 0.05], [0, 2.6], [0.02, 3.4], [0.14, 3.78], [0.4, 3.98], [0.66, 3.96]].map(([dx, y]) => new THREE.Vector3(s * (PX - dx), y, z))
+    const tube = new THREE.Mesh(tr(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.032, 8)), arcLampM); scene.add(tube)
+    const foot = new THREE.Mesh(tr(new THREE.CylinderGeometry(0.11, 0.13, 0.06, 16)), postBaseM); foot.position.set(s * PX, 0.03, z); scene.add(foot)
+    obs.push({ x: s * PX, z, r: 0.1, y0: 0, y1: 4 })
   }
   const wireM = tr(new THREE.LineBasicMaterial({ color: 0x2a2228 }))
   const bulbPts: THREE.Vector3[] = []
@@ -179,11 +182,11 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   }
   const wire = (pts: THREE.Vector3[]) => scene.add(new THREE.Line(tr(new THREE.BufferGeometry().setFromPoints(pts)), wireM))
   POLES.forEach((z, i) => {
-    const L = new THREE.Vector3(-PX, 3.85, z), Rr = new THREE.Vector3(PX, 3.85, z)
+    const L = new THREE.Vector3(-WX, 3.95, z), Rr = new THREE.Vector3(WX, 3.95, z)
     const across = sag(L, Rr, 0.55, 30); wire(across); across.forEach((p, k) => k % 2 === 0 && k && k < 30 && bulbPts.push(p))
     if (i < POLES.length - 1) {
       // diagonal sim (zigzag)
-      const zig = sag(i % 2 ? Rr : L, new THREE.Vector3(i % 2 ? -PX : PX, 3.85, POLES[i + 1]), 0.6, 34)
+      const zig = sag(i % 2 ? Rr : L, new THREE.Vector3(i % 2 ? -WX : WX, 3.95, POLES[i + 1]), 0.6, 34)
       wire(zig); zig.forEach((p, k) => k % 2 === 1 && k < 34 && bulbPts.push(p))
     }
   })
@@ -197,40 +200,27 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   // --- Polaroid rasmlar: yon tomonlardagi iplarda ---
   const mainItem = o.items.find(i => i.id === o.mainId && i.kind === 'image') ?? o.items.find(i => i.kind === 'image') ?? null
   const rest = o.items.filter(i => i !== mainItem)
-  const rows = rest.length > 20 ? 2 : 1
-  const rowY = rows === 2 ? [2.5, 1.6] : [2.15]
-  const LX = HX - 0.6
-  const lineY = (y: number, z: number) => {
-    // ustunlar orasida biroz osilgan ip
-    const i = Math.max(0, Math.min(POLES.length - 2, Math.floor((POLES[0] - z) / 4)))
-    const u = (POLES[i] - z) / 4
-    return y - 0.18 * 4 * u * (1 - u)
-  }
-  for (const s of [-1, 1]) for (const y of rowY) {
-    const pts: THREE.Vector3[] = []
-    for (let z = POLES[0]; z >= POLES[POLES.length - 1]; z -= 0.25) pts.push(new THREE.Vector3(s * LX, lineY(y, z), z))
-    wire(pts)
-    for (const z of POLES) box(metal, s * (LX + PX) / 2, y, z, PX - LX, 0.03, 0.03)
-  }
-  const cardM = tr(new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.8 }))
-  const pinM = tr(new THREE.MeshStandardMaterial({ color: 0xc89a6a, roughness: 0.6 }))
+  // rasmlar: yon tomonlarda tik turgan shisha ramkalarda, yo'lakka (va kirish tomonga) qaragan
+  const glassPM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.04, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide }))
+  const edgeM = tr(new THREE.MeshStandardMaterial({ color: 0xdcb66c, metalness: 0.9, roughness: 0.28 }))
+  const matteM = tr(new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.85 }))
   const swing: { g: THREE.Group; ph: number; x: number; z: number; a: number; v: number }[] = []
-  const perSide = Math.ceil(rest.length / 2), cols = Math.max(1, Math.ceil(perSide / rows))
-  const span = 18.4, zA = POLES[0] - 0.8
+  const perSide = Math.max(1, Math.ceil(rest.length / 2))
+  const zA = -2.3, zB = -19.4, step = (zA - zB) / perSide, GX = HX - 0.95
   rest.forEach((item, i) => {
-    const s = i % 2 ? 1 : -1, j = Math.floor(i / 2), row = j % rows, col = Math.floor(j / rows)
-    const z = zA - (col + 0.5) * span / cols + (row ? span / cols / 2 : 0)
-    const y = lineY(rowY[row], z)
-    const ar = item.w / item.h, M = rows === 2 ? 0.62 : 0.85
-    let pw = M, ph = M / ar; if (ph > M) { ph = M; pw = M * ar }
-    const g = new THREE.Group(); g.position.set(s * LX, y, z); g.rotation.y = s < 0 ? Math.PI / 2 : -Math.PI / 2
-    const cw = pw + 0.08, ch = ph + 0.2
-    const card = new THREE.Mesh(unit, cardM); card.scale.set(cw, ch, 0.008); card.position.set(0, -ch / 2 - 0.03, 0); g.add(card)
+    const s = i % 2 ? 1 : -1, j = Math.floor(i / 2), z = zA - (j + 0.5) * step
+    const M = Math.min(0.95, step * 0.78), ar = item.w / item.h
+    let pw = M, ph = M / ar; if (ph > M * 1.3) { ph = M * 1.3; pw = ph * ar }
+    const g = new THREE.Group(); g.position.set(s * GX, 0, z); g.rotation.y = s < 0 ? Math.PI / 2 - 0.35 : -Math.PI / 2 + 0.35
+    const gw = pw + 0.26, gh = ph + 0.46, y0 = 0.95, cy = y0 + gh / 2
+    const gl = new THREE.Mesh(unit, glassPM); gl.scale.set(gw, gh, 0.024); gl.position.y = cy; g.add(gl)
+    for (const yy of [y0, y0 + gh]) { const r = new THREE.Mesh(unit, edgeM); r.scale.set(gw + 0.03, 0.024, 0.04); r.position.y = yy; g.add(r) }
+    for (const xx of [-gw / 2, gw / 2]) { const r = new THREE.Mesh(unit, edgeM); r.scale.set(0.022, y0 + gh, 0.03); r.position.set(xx, (y0 + gh) / 2, 0); g.add(r) }
+    const foot = new THREE.Mesh(unit, edgeM); foot.scale.set(gw * 0.8, 0.04, 0.32); foot.position.y = 0.02; g.add(foot)
+    const mt = new THREE.Mesh(unit, matteM); mt.scale.set(pw + 0.12, ph + 0.18, 0.01); mt.position.set(0, cy + 0.02, 0.017); g.add(mt)
     const mat = tr(new THREE.MeshBasicMaterial({ color: 0xdddddd }))
-    const pic = new THREE.Mesh(tr(new THREE.PlaneGeometry(pw, ph)), mat); pic.position.set(0, -0.03 - 0.04 - ph / 2, 0.006); g.add(pic)
-    const pin = new THREE.Mesh(unit, pinM); pin.scale.set(0.025, 0.09, 0.03); pin.position.set(0, -0.02, 0.008); g.add(pin)
-    g.rotation.z = (Math.random() - 0.5) * 0.12
-    scene.add(g); swing.push({ g, ph: Math.random() * 6, x: s * LX, z, a: 0, v: 0 })
+    const pic = new THREE.Mesh(tr(new THREE.PlaneGeometry(pw, ph)), mat); pic.position.set(0, cy + 0.04, 0.024); g.add(pic)
+    scene.add(g); obs.push({ x: s * GX, z, r: Math.max(0.3, gw / 2), y0: 0, y1: y0 + gh })
     o.attach(item, mat, pic)
   })
 
@@ -245,13 +235,34 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const wickM = tr(new THREE.MeshBasicMaterial({ color: 0x221a14 }))
   const wickG = tr(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4))
   const flamePts: THREE.Vector3[] = []
-  const candle = (x: number, z: number, h: number) => {
-    const c = new THREE.Mesh(candleG, candleM); c.scale.y = h; c.position.set(x, 0, z); c.rotation.y = Math.random() * 6; scene.add(c)
+  const candle = (x: number, z: number, h: number, r = 1) => {
+    const c = new THREE.Mesh(candleG, candleM); c.scale.set(r, h, r); c.position.set(x, 0, z); c.rotation.y = Math.random() * 6; scene.add(c)
     const wk = new THREE.Mesh(wickG, wickM); wk.position.set(x, h + 0.01, z); scene.add(wk)
-    const j = new THREE.Mesh(jarG, jarM); j.scale.y = h + 0.1; j.position.set(x, 0, z); scene.add(j)
     flamePts.push(new THREE.Vector3(x, h + 0.04, z))
   }
-  for (let z = -2.6; z > HEART_Z + 1.6; z -= 1.25) for (const s of [-1, 1]) candle(s * (1.05 + Math.random() * 0.08), z + (Math.random() - 0.5) * 0.15, 0.12 + Math.random() * 0.18)
+  // oltin fonar: to'rt ustunli ramka, shisha, tepasida tom va halqa, ichida sham
+  const lanternM = tr(new THREE.MeshStandardMaterial({ color: 0xd8b064, metalness: 0.9, roughness: 0.3 }))
+  const lRoofG = tr(new THREE.ConeGeometry(1, 1, 4)); lRoofG.rotateY(Math.PI / 4)
+  const lRingG = tr(new THREE.TorusGeometry(1, 0.18, 6, 16))
+  const goldLantern = (x: number, z: number, H: number) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = (Math.random() - 0.5) * 0.4; scene.add(g)
+    const w = H * 0.52
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const b = new THREE.Mesh(unit, lanternM); b.scale.set(0.022, H, 0.022); b.position.set(px * w / 2, H / 2 + 0.04, pz * w / 2); g.add(b) }
+    const bs = new THREE.Mesh(unit, lanternM); bs.scale.set(w + 0.05, 0.05, w + 0.05); bs.position.y = 0.025; g.add(bs)
+    const tp = new THREE.Mesh(unit, lanternM); tp.scale.set(w + 0.04, 0.035, w + 0.04); tp.position.y = H + 0.04; g.add(tp)
+    const rf = new THREE.Mesh(lRoofG, lanternM); rf.scale.set(w * 0.75, H * 0.22, w * 0.75); rf.position.y = H + 0.06 + H * 0.11; g.add(rf)
+    const rg = new THREE.Mesh(lRingG, lanternM); rg.scale.setScalar(H * 0.09); rg.position.y = H + 0.1 + H * 0.28; g.add(rg)
+    const gl = new THREE.Mesh(unit, jarM); gl.scale.set(w, H - 0.02, w); gl.position.y = H / 2 + 0.04; g.add(gl)
+    candle(x, z, H * 0.42, 1.5)
+    obs.push({ x, z, r: w * 0.7, y0: 0, y1: H })
+  }
+  // yo'lak chetida: turli balandlikdagi shamlar to'plami, oralarda oltin fonarlar
+  let ci = 0
+  for (let z = -2.4; z > HEART_Z + 1.8; z -= 1.55, ci++) for (const s of [-1, 1]) {
+    if (ci % 3 === 1) { goldLantern(s * 1.32, z, 0.56); continue }
+    const k = 2 + (Math.random() < 0.5 ? 1 : 0)
+    for (let m = 0; m < k; m++) candle(s * (1.1 + Math.random() * 0.22), z + (Math.random() - 0.5) * 0.3, 0.16 + Math.random() * 0.3, 1.3 + Math.random() * 0.5)
+  }
   // yurak shaklida shamlar (shu yerda turib taklif qilinadi)
   const heartPt = (t: number, k: number) => new THREE.Vector3(16 * Math.sin(t) ** 3 * k, 0, HEART_Z - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * k)
   for (let i = 0; i < 26; i++) { const p = heartPt(i / 26 * Math.PI * 2, 0.085); candle(p.x, p.z, 0.1 + (i % 3) * 0.06) }
@@ -306,7 +317,8 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
         const d = Math.sqrt(d2) || 0.01, f = 1 - d / 0.62
         V_[ix] += (dx / d * 3.2 + m.vx * 1.1) * f * dt * 10
         V_[ix + 2] += (dz / d * 3.2 + m.vz * 1.1) * f * dt * 10
-        if (P_[ix + 1] < 0.05) V_[ix + 1] += (1.4 + Math.random() * 2) * f * dt * 12
+        if (P_[ix + 1] < 0.02 && V_[ix + 1] < 0.4) V_[ix + 1] = Math.min(1.5, V_[ix + 1] + (0.7 + Math.random() * 0.8) * f) // bir marta yengil sakraydi
+        const hs = Math.hypot(V_[ix], V_[ix + 2]); if (hs > 3) { V_[ix] *= 3 / hs; V_[ix + 2] *= 3 / hs }
         SPIN[i] = (Math.random() - 0.5) * 14
         awake[i] = 1
       }
@@ -334,14 +346,20 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   const vaseM = tr(new THREE.MeshStandardMaterial({ color: 0xf3d08a, metalness: 0.55, roughness: 0.3, emissive: 0x4a3410, emissiveIntensity: 0.35 }))
   const vaseG = tr(new THREE.CylinderGeometry(1, 0.94, 1, 40))
   const rimG = tr(new THREE.TorusGeometry(1, 0.06, 8, 40))
-  const bqMs = [0xf2b0ac, 0xfffaf3, 0xf7cfd3, 0xe8928f, 0xfdeee4].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, side: THREE.DoubleSide })))
+  const bqMs = [0xf2b0ac, 0xfffaf3, 0xf7cfd3, 0xe58a94, 0xfde9dc, 0xf4c2c2].map(c => tr(new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, side: THREE.DoubleSide })))
   const bqLeafG = tr(new THREE.SphereGeometry(1, 8, 6)), bqLeafM = tr(new THREE.MeshStandardMaterial({ color: 0x5a7a4c, roughness: 0.85, side: THREE.DoubleSide }))
   const babyG = tr(new THREE.IcosahedronGeometry(1, 0)), babyM = tr(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, emissive: 0x332a28 }))
   const bqRose: THREE.Matrix4[][] = bqMs.map(() => []), bqLeaf: THREE.Matrix4[] = [], bqBaby: THREE.Matrix4[] = []
   const Y = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3()
   const bouquet = (x: number, z: number, vh: number, vr: number, R: number) => {
-    const v = new THREE.Mesh(vaseG, vaseM); v.scale.set(vr, vh, vr); v.position.set(x, vh / 2, z); scene.add(v)
-    const rim = new THREE.Mesh(rimG, vaseM); rim.scale.setScalar(vr); rim.rotation.x = Math.PI / 2; rim.position.set(x, vh, z); scene.add(rim)
+    // oltin geometrik taglik: to'rt ustun, uch qavat kvadrat halqa, tepasida tovoq
+    const st = new THREE.Group(); st.position.set(x, 0, z); st.rotation.y = Math.PI / 4; scene.add(st)
+    const a = vr * 1.25
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const b = new THREE.Mesh(unit, vaseM); b.scale.set(0.022, vh, 0.022); b.position.set(px * a, vh / 2, pz * a); st.add(b) }
+    for (const yy of [0.03, vh * 0.45, vh - 0.02]) for (const [px, pz, rx] of [[0, -1, 1], [0, 1, 1], [-1, 0, 0], [1, 0, 0]]) {
+      const b = new THREE.Mesh(unit, vaseM); b.scale.set(rx ? 2 * a + 0.022 : 0.018, 0.018, rx ? 0.018 : 2 * a + 0.022); b.position.set(px * a, yy, pz * a); st.add(b)
+    }
+    const bowlM = new THREE.Mesh(tr(new THREE.CylinderGeometry(a * 1.25, a * 0.7, 0.1, 24)), vaseM); bowlM.position.y = vh + 0.04; st.add(bowlM)
     obs.push({ x, z, r: vr + 0.12, y0: 0, y1: vh + R })
     const c = new THREE.Vector3(x, vh + R * 0.42, z)
     const put = (arr: THREE.Matrix4[], dy0: number, dy1: number, rk0: number, rk1: number, sc: (d: THREE.Vector3) => THREE.Vector3, tilt = 0) => {
@@ -352,14 +370,14 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
       arr.push(new THREE.Matrix4().compose(v3.clone(), q.clone(), sc(dir)))
     }
     // atirgullar: gumbaz shaklida zich, tashqariga qaragan
-    for (let i = 0; i < 52; i++) { const k = 1.35 + Math.random() * 0.6; put(bqRose[i % bqMs.length], -0.35, 1, 0.72, 0.95, () => s3.set(k, k, k).clone()) }
+    for (let i = 0; i < 66; i++) { const k = 1.6 + Math.random() * 0.7; put(bqRose[i % bqMs.length], -0.35, 1, 0.72, 0.95, () => s3.set(k, k, k).clone()) }
     // oq mayda gullar (gipsofila) atirgullar orasidan chiqib turadi
     for (let i = 0; i < 90; i++) { const k = 0.014 + Math.random() * 0.012; put(bqBaby, -0.45, 1, 0.92, 1.12, () => s3.set(k, k, k).clone()) }
     // ko'kat: pastga osilib tushgan barglar
     for (let i = 0; i < 34; i++) put(bqLeaf, -0.9, 0.4, 0.85, 1.15, () => s3.set(0.035, 0.11, 0.012).clone(), 0.5)
   }
-  for (const z of [-4.2, -8.4, -12.6]) for (const sx of [-1, 1]) bouquet(sx * 1.8, z, 0.95, 0.16, 0.42)
-  for (const sx of [-1, 1]) bouquet(sx * 2.85, ARCH_Z + 0.25, 1.3, 0.19, 0.5)
+  for (const z of [-4.2, -8.4, -12.6]) for (const sx of [-1, 1]) bouquet(sx * 1.85, z, 1.0, 0.16, 0.5)
+  for (const sx of [-1, 1]) bouquet(sx * 2.85, ARCH_Z + 0.25, 1.3, 0.19, 0.58)
   const inst = (g: THREE.BufferGeometry, m: THREE.Material, arr: THREE.Matrix4[]) => {
     const im = new THREE.InstancedMesh(g, m, arr.length); arr.forEach((mx, i) => im.setMatrixAt(i, mx)); scene.add(im)
   }
@@ -560,15 +578,17 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   hGeo.center()
 
   // --- Kirishdagi lavha (sahna nomi) ---
-  const titleTex = tr(canvasTex(1200, 240, g => {
-    g.fillStyle = '#fff7ef'; g.beginPath(); g.roundRect(0, 0, 1200, 240, 40); g.fill()
-    g.strokeStyle = '#e8c68e'; g.lineWidth = 8; g.beginPath(); g.roundRect(18, 18, 1164, 204, 28); g.stroke()
-    fitFont(g, o.title, 1060, 110, s => `italic 600 ${s}px Fraunces, Georgia, serif`)
-    g.fillStyle = '#c23249'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(o.title, 600, 125)
+  const titleTex = tr(canvasTex(1400, 300, g => {
+    g.fillStyle = 'rgba(70,40,80,.28)'; g.beginPath(); g.roundRect(12, 12, 1376, 276, 48); g.fill()
+    g.shadowColor = 'rgba(255,206,140,1)'; g.strokeStyle = '#fff3dc'; g.lineWidth = 7
+    for (const b of [36, 14]) { g.shadowBlur = b; g.beginPath(); g.roundRect(30, 30, 1340, 240, 36); g.stroke() }
+    fitFont(g, o.title, 1220, 170, s => `italic 700 ${s}px Fraunces, Georgia, serif`)
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fffaf2'
+    for (const b of [28, 8]) { g.shadowColor = 'rgba(255,196,140,.95)'; g.shadowBlur = b; g.fillText(o.title, 700, 158) }
   }))
-  const tl = new THREE.Mesh(tr(new THREE.PlaneGeometry(3.2, 0.64)), tr(new THREE.MeshBasicMaterial({ map: titleTex, transparent: true })))
+  const tl = new THREE.Mesh(tr(new THREE.PlaneGeometry(3.9, 0.84)), tr(new THREE.MeshBasicMaterial({ map: titleTex, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })))
   tl.position.set(0, 3.05, POLES[1] + 0.05); scene.add(tl)
-  for (const s of [-1, 1]) wire([new THREE.Vector3(s * 1.4, 3.37, POLES[1] + 0.05), new THREE.Vector3(s * 1.2, 3.75, POLES[1] + 0.05)])
+  for (const s of [-1, 1]) wire([new THREE.Vector3(s * 1.75, 3.45, POLES[1] + 0.05), new THREE.Vector3(s * 1.5, 3.85, POLES[1] + 0.05)])
 
   // --- Terrasadagi turk bayroqlari ---
   const fTime = { value: 0 }
@@ -601,6 +621,30 @@ export function buildProposal(scene: THREE.Scene, o: Opts): World {
   scene.add(new THREE.Line(shootG, shootM))
   let shootT = -1, nextShoot = 4
   const sFrom = new THREE.Vector3(), sDir = new THREE.Vector3()
+
+  // --- Osmonga ko'tarilayotgan qog'oz fonarlar ---
+  const SLN = 44
+  const slG = tr(new THREE.LatheGeometry([V2(0, 0), V2(0.2, 0.01), V2(0.29, 0.32), V2(0.31, 0.58), V2(0.26, 0.74), V2(0, 0.79)], 12))
+  const slM = tr(new THREE.MeshBasicMaterial({ color: 0xffb466, toneMapped: false }))
+  const sl = new THREE.InstancedMesh(slG, slM, SLN); sl.frustumCulled = false; scene.add(sl)
+  const slS = Array.from({ length: SLN }, () => ({ x: 0, y: 0, z: 0, v: 0, ph: Math.random() * 6, k: 1 }))
+  const slReset = (l: typeof slS[number], low: boolean) => {
+    l.z = -22 - Math.random() * 120; l.x = (Math.random() - 0.5) * (40 + (-l.z) * 0.9)
+    l.y = low ? -14 - Math.random() * 6 : -10 + Math.random() * 60; l.v = 0.35 + Math.random() * 0.4; l.k = 0.6 + (-l.z) / 55
+  }
+  slS.forEach(l => slReset(l, false))
+  const slGlowP = new Float32Array(SLN * 3), slGlowG = tr(new THREE.BufferGeometry()); slGlowG.setAttribute('position', new THREE.BufferAttribute(slGlowP, 3))
+  const slGlow = new THREE.Points(slGlowG, tr(new THREE.PointsMaterial({ size: 2.2, map: flameTex, transparent: true, opacity: 0.4, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })))
+  slGlow.frustumCulled = false; scene.add(slGlow)
+  up.push((t, dt) => {
+    slS.forEach((l, i) => {
+      l.y += l.v * dt; l.x += Math.sin(t * 0.25 + l.ph) * 0.25 * dt
+      if (l.y > 75) slReset(l, true)
+      m4.compose(v3.set(l.x, l.y, l.z), q.setFromEuler(new THREE.Euler(Math.sin(t * 0.7 + l.ph) * 0.08, 0, Math.cos(t * 0.6 + l.ph) * 0.08)), s3.set(l.k, l.k, l.k))
+      sl.setMatrixAt(i, m4); slGlowP.set([l.x, l.y + 0.3 * l.k, l.z], i * 3)
+    })
+    sl.instanceMatrix.needsUpdate = true; slGlowG.attributes.position.needsUpdate = true
+  })
 
   // --- "Ha" dan keyin: mushaklar va yurakcha konfetti ---
   const FWN = 1400
