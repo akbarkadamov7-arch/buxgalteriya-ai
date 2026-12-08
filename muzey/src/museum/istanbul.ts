@@ -161,7 +161,9 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   {
     const H = BR * SPAN / ASP, top = EYE - BR * Math.tan(DIP) + HR * H
     const cylG = tr(new THREE.CylinderGeometry(BR, BR, H, 160, 1, true, Math.PI / 2, Math.PI * 2))
-    // avval birinchi kadr (rasm) ko'rinadi, video o'ynay boshlagach jonli videoga almashadi
+    // Aniq surat (bg/istanbul.jpg, 2560×1440) va jonli video (1280×720) bir xil kadrda.
+    // Shahar va masjid har doim aniq suratdan, osmon (bulutlar, qushlar) va suv (kemalar) videodan
+    // olinadi — shunda binolar xira bo'lmaydi. Video o'ynamaguncha hamma joyda surat ko'rinadi.
     const wrap = <T extends THREE.Texture>(t: T) => {
       t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping
       t.repeat.x = -2; t.offset.x = FRONT + 0.5 // ichidan qaralganda ko'zgu bo'lmasin; oldinda — masjid
@@ -170,6 +172,8 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const poster = tr(wrap(new THREE.TextureLoader().load(new URL('bg/istanbul.jpg', document.baseURI).href)))
     poster.anisotropy = 4
     const mat = tr(new THREE.MeshBasicMaterial({ map: poster, alphaMap: tr(alphaFade()), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false }))
+    const live = { value: 0 }, mask = tr(wrap(sharpMask()))
+    mask.colorSpace = THREE.NoColorSpace
     const photo = new THREE.Mesh(cylG, mat)
     const video = document.createElement('video')
     video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous'
@@ -177,7 +181,13 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     const mp4 = video.canPlayType('video/mp4; codecs="avc1.640028"') !== ''
     video.src = new URL(mp4 ? 'bg/istanbul.mp4' : 'bg/istanbul.webm', document.baseURI).href
     const vTex = tr(wrap(new THREE.VideoTexture(video)))
-    video.addEventListener('playing', () => { if (mat.map !== vTex) { mat.map = vTex; mat.needsUpdate = true } })
+    mat.onBeforeCompile = sh => {
+      sh.uniforms.uVideo = { value: vTex }; sh.uniforms.uMask = { value: mask }; sh.uniforms.uLive = live
+      sh.fragmentShader = 'uniform sampler2D uVideo, uMask;\nuniform float uLive;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float sharp = texture2D(uMask, vMapUv).g;
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uVideo, vMapUv).rgb, uLive * (1.0 - sharp));`)
+    }
+    video.addEventListener('playing', () => { live.value = 1 })
     const tryPlay = () => { video.play().catch(() => {}) }
     tryPlay()
     // telefon avtomatik o'ynatishni to'xtatsa — birinchi teginishda qayta urinadi
@@ -284,6 +294,21 @@ function alphaFade() {
     const v = y / 255
     const k = ss(0, 0.3, v) * ss(1, 0.95, v) * 255
     const i = (y * 256 + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = k; img.data[i + 3] = 255
+  }
+  g.putImageData(img, 0, 0)
+  return new THREE.CanvasTexture(c)
+}
+// qayerda aniq surat ko'rinadi (oq) va qayerda video (qora): shahar qatori va masjid
+function sharpMask() {
+  const S = 256, c = document.createElement('canvas'); c.width = S; c.height = S
+  const g = c.getContext('2d')!, img = g.createImageData(S, S)
+  const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / (S - 1), v = y / (S - 1) // v — kadr tepasidan pastga
+    const city = ss(0.58, 0.63, v) * ss(0.94, 0.92, v)
+    const mosque = ss(0.25, 0.28, u) * ss(0.5, 0.47, u) * ss(0.49, 0.52, v)
+    const k = Math.max(city, Math.min(mosque, ss(0.94, 0.92, v))) * 255
+    const i = (y * S + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = k; img.data[i + 3] = 255
   }
   g.putImageData(img, 0, 0)
   return new THREE.CanvasTexture(c)
