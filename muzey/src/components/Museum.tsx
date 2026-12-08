@@ -230,7 +230,7 @@ export function Museum({ state, canEdit, onEdit, onShare, onHome }: Props) {
       </div>
 
       {marry && (
-        <a className="pointer-events-auto absolute bottom-[max(.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-white/45 hover:text-white/80" href="https://commons.wikimedia.org/wiki/File:Cuerno_de_Oro,_Estambul,_Turqu%C3%ADa,_2024-09-28,_DD_141-143_HDR.jpg" target="_blank" rel="noopener noreferrer">Foto: Diego Delso, CC BY-SA 4.0</a>
+        <a className="pointer-events-auto absolute bottom-[max(.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 whitespace-nowrap text-[10px] text-white/45 hover:text-white/80" href="https://commons.wikimedia.org/wiki/File:Cuerno_de_Oro,_Estambul,_Turqu%C3%ADa,_2024-09-28,_DD_141-143_HDR.jpg" target="_blank" rel="noopener noreferrer">Fon: Diego Delso surati asosida, CC BY-SA 4.0</a>
       )}
       {status && (
         <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-4 sm:top-5">

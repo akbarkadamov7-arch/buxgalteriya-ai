@@ -51,11 +51,14 @@ React 18 + TypeScript + Vite + Tailwind 4 + Three.js, to‘liq frontend:
 - "Marry me" (`src/museum/proposal.ts`) — muzey emas, Istanbulda Bosfor ustidagi tom terrasasi
   (fon: `src/museum/istanbul.ts` — suv, ko‘chalar bo‘ylab zich uylar (derazalari yonib turadi),
   qirg‘oq yo‘lida yurib turgan mashina chiroqlari, Galata minorasi, paromlar, chag‘alaylar;
-  narigi qirg‘oq — haqiqiy kechki surat (Oltin Shox, Sulaymoniya masjidi), terrasa atrofidagi katta
-  silindrga yopishtirilgan (oldinda asl surat, orqada ko‘zgudagi aksi — chok yo‘q), tepasi osmonga asta singib ketadi,
-  suvda uning chiroqlari aksi; surat: Diego Delso, “Cuerno de Oro, Estambul, Turquía, 2024-09-28, DD 141-143 HDR”,
-  Wikimedia Commons, CC BY-SA 4.0 (`public/bg/istanbul.jpg` — qirqilgan nusxasi, o‘sha litsenziyada;
-  sahnada pastda muallif ko‘rsatiladi); osmon rangi suratga moslangan, sekin suzadigan bulutlar, havoda tuman; `src/museum/turkish.ts` —
+  atrofdagi shahar — jonli video (`public/bg/istanbul.mp4`, zaxira `istanbul.webm`, birinchi kadri
+  `istanbul.jpg`): bulutlar suzadi, qushlar uchadi, kemalar yuradi, chiroqlar miltillaydi. Video
+  Diego Delso suratidan (“Cuerno de Oro, Estambul, Turquía, 2024-09-28, DD 141-143 HDR”, Wikimedia
+  Commons, CC BY-SA 4.0) sun’iy intellekt yordamida jonlantirilgan va uzilishsiz takrorlanadigan qilib
+  ulangan; u ham CC BY-SA 4.0 ostida. Terrasani to‘liq o‘rab turgan silindrga yopishtirilgan (oldinda
+  asl kadr, orqada ko‘zgudagi aksi — chok yo‘q), tepasi osmonga asta singib ketadi, suvda chiroqlar
+  aksi; sahnada pastda muallif ko‘rsatiladi. `video-input/` — videoni yasash uchun ishlatilgan kesilgan
+  rasmlar; osmon rangi suratga moslangan, sekin suzadigan bulutlar, havoda tuman; `src/museum/turkish.ts` —
   hilpiraydigan turk bayrog'i (jami 3 ta: terrasada, Galata tepasida, tepalikda), hilol oy va yulduz, mozaik fonarlar, kilim, turk choy stakanlari):
   shamlar to‘plamlari va oltin fonarlar yo‘lagi, oltin geometrik tagliklarda yig‘ilgan guldastalar,
   oltin nur bilan yonadigan egik ustunlar va chiroqchali simlar, tik turgan shisha ramkalardagi rasmlar,

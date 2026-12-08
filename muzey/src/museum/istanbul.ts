@@ -12,18 +12,18 @@ type Tr = <T extends { dispose: () => void }>(x: T) => T
 const GY = -34 // yer sathi
 const SHORE_N = -44 // bizning qirg'oq (suv shu yerdan boshlanadi)
 
-// Orqa fondagi surat (bg/istanbul.jpg) o'lchamlari: kenglik/balandlik nisbati, qirg'oq chizig'i
+// Orqa fondagi video (bg/istanbul.mp4, birinchi kadri bg/istanbul.jpg) o'lchamlari: kenglik/balandlik nisbati, qirg'oq chizig'i
 // (suv boshlanadigan qator) yuqoridan qancha pastda, surat qamrab olgan burchak
-const ASP = 2.049, HR = 0.879, SPAN = Math.PI // har bir nusxa yarim aylanani egallaydi
+const ASP = 16 / 9, HR = 0.878, SPAN = Math.PI // har bir nusxa yarim aylanani egallaydi
 const EYE = 1.8, DIP = THREE.MathUtils.degToRad(2.5) // ko'z balandligi; qirg'oq ufqdan biroz pastda
 const CZ = -12 // silindr markazi (terrasa o'rtasi)
-const FRONT = 0.36 // suratning qaysi joyi (Sulaymoniya masjidi) aynan oldinda, arka ortida turadi
+const FRONT = 0.336 // suratning qaysi joyi (Sulaymoniya masjidi) aynan oldinda, arka ortida turadi
 // radius shunday tanlanadi: suratning pastki qirrasi aynan suv sathiga tushadi
 const BR = (EYE - GY) / (Math.tan(DIP) + (1 - HR) * SPAN / ASP)
 // suratdagi yorug' joylar (u — chapdan o'ngga 0..1): suvdagi aksi uchun [u, kenglik, rang, shaffoflik]
 const GLOWS: [number, number, number, number][] = [
-  [0.1, 8, 0xfff0d0, 0.35], [0.19, 8, 0xffe0b0, 0.35], [0.36, 8, 0xffc070, 0.45], [0.46, 5, 0xffd090, 0.3],
-  [0.59, 8, 0xb080ff, 0.45], [0.67, 7, 0x9a8cff, 0.4], [0.77, 7, 0xe8f0ff, 0.3], [0.91, 7, 0xfff0d8, 0.3],
+  [0.04, 8, 0xfff0d0, 0.35], [0.14, 8, 0xffe0b0, 0.35], [0.336, 8, 0xffc070, 0.45], [0.45, 5, 0xffd090, 0.3],
+  [0.6, 8, 0xb080ff, 0.45], [0.69, 7, 0x9a8cff, 0.4], [0.81, 7, 0xe8f0ff, 0.3], [0.97, 7, 0xfff0d8, 0.3],
 ]
 export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3()
@@ -153,19 +153,43 @@ export function buildIstanbul(scene: THREE.Scene, tr: Tr) {
     w.scale.set(0.5, 1.4, 0.2); w.position.set(Math.cos(a) * 4.5, 12 + k * 9, Math.sin(a) * 4.5); w.rotation.y = -a + Math.PI / 2; galata.add(w)
   }
 
-  // --- Atrofdagi shahar: haqiqiy surat (Oltin Shox, Sulaymoniya masjidi, kechki shafaq) ---
+  // --- Atrofdagi shahar: jonli video (Oltin Shox, Sulaymoniya masjidi, kechki shafaq) ---
   // Surat terrasani to'liq o'rab turgan silindrga yopishtiriladi: oldinda (−z) asl surat,
   // orqada uning ko'zgudagi aksi — shunda hech qayerda chok yo'q. Ufq chizig'i ko'z
   // balandligida, pastki qirrasi suv sathiga tegadi, tepasi osmonga asta singib ketadi.
-  // Surat muallifi: Diego Delso, CC BY-SA 4.0 (README'ga qarang).
+  // Video Diego Delso suratidan (CC BY-SA 4.0) sun'iy intellekt bilan jonlantirilgan (README'ga qarang).
   {
     const H = BR * SPAN / ASP, top = EYE - BR * Math.tan(DIP) + HR * H
     const cylG = tr(new THREE.CylinderGeometry(BR, BR, H, 160, 1, true, Math.PI / 2, Math.PI * 2))
-    const tex = tr(new THREE.TextureLoader().load(new URL('bg/istanbul.jpg', document.baseURI).href))
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4
-    tex.wrapS = THREE.MirroredRepeatWrapping
-    tex.repeat.x = -2; tex.offset.x = FRONT + 0.5 // ichidan qaralganda ko'zgu bo'lmasin; oldinda — masjid
-    const photo = new THREE.Mesh(cylG, tr(new THREE.MeshBasicMaterial({ map: tex, alphaMap: tr(alphaFade()), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false })))
+    // avval birinchi kadr (rasm) ko'rinadi, video o'ynay boshlagach jonli videoga almashadi
+    const wrap = <T extends THREE.Texture>(t: T) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping
+      t.repeat.x = -2; t.offset.x = FRONT + 0.5 // ichidan qaralganda ko'zgu bo'lmasin; oldinda — masjid
+      return t
+    }
+    const poster = tr(wrap(new THREE.TextureLoader().load(new URL('bg/istanbul.jpg', document.baseURI).href)))
+    poster.anisotropy = 4
+    const mat = tr(new THREE.MeshBasicMaterial({ map: poster, alphaMap: tr(alphaFade()), transparent: true, side: THREE.BackSide, depthWrite: false, fog: false }))
+    const photo = new THREE.Mesh(cylG, mat)
+    const video = document.createElement('video')
+    video.muted = true; video.loop = true; video.playsInline = true; video.preload = 'auto'; video.crossOrigin = 'anonymous'
+    video.setAttribute('playsinline', ''); video.setAttribute('muted', '')
+    const mp4 = video.canPlayType('video/mp4; codecs="avc1.640028"') !== ''
+    video.src = new URL(mp4 ? 'bg/istanbul.mp4' : 'bg/istanbul.webm', document.baseURI).href
+    const vTex = tr(wrap(new THREE.VideoTexture(video)))
+    video.addEventListener('playing', () => { if (mat.map !== vTex) { mat.map = vTex; mat.needsUpdate = true } })
+    const tryPlay = () => { video.play().catch(() => {}) }
+    tryPlay()
+    // telefon avtomatik o'ynatishni to'xtatsa — birinchi teginishda qayta urinadi
+    const onTouch = () => { if (video.paused) tryPlay() }
+    window.addEventListener('pointerdown', onTouch); window.addEventListener('keydown', onTouch)
+    const onVis = () => { if (document.hidden) video.pause(); else tryPlay() }
+    document.addEventListener('visibilitychange', onVis)
+    tr({ dispose: () => {
+      window.removeEventListener('pointerdown', onTouch); window.removeEventListener('keydown', onTouch)
+      document.removeEventListener('visibilitychange', onVis)
+      video.pause(); video.removeAttribute('src'); video.load()
+    } })
     photo.position.set(0, top - H / 2, CZ); photo.renderOrder = 0; scene.add(photo)
   }
 
