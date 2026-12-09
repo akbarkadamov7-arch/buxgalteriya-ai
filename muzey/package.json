@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:selfhost": "tsc --noEmit && VITE_SELFHOST=1 vite build --outDir selfhost/www --emptyOutDir"
   },
   "dependencies": {
     "qrcode": "^1.5.4",

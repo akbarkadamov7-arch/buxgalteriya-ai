@@ -1,3 +1,4 @@
+import './selfhost' // faqat VITE_SELFHOST=1 bo'lganda ishga tushadi (VPS versiyasi)
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

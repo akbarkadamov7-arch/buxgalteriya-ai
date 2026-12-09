@@ -38,4 +38,6 @@ export const REVIEWS: { name: string; text: string; rating: number; sample?: boo
 ]
 
 // Artifact manzili: ulashiladigan havola shu manzil + #m-... bo'ladi.
-export const SHARE_BASE = 'https://claude.ai/artifact/Gnxdk5JqGUyTQhNFCL33mD'
+export const SHARE_BASE = import.meta.env.VITE_SELFHOST === '1'
+  ? location.origin + location.pathname // VPS versiyasi: sayt qayerda ochilgan bo'lsa, o'sha manzil
+  : 'https://claude.ai/artifact/Gnxdk5JqGUyTQhNFCL33mD'
